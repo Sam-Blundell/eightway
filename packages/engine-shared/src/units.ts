@@ -1,0 +1,17 @@
+// Scale and units. Every distance in the engine is in metres (1 unit = 1 m).
+// Change values here; never hard-code them elsewhere.
+
+/** The world grid. */
+export const CELL = 2; // metres per grid cell
+export const HEIGHT_STEP = 0.25; // pieces snap to this vertical step
+
+/** The player's body. */
+export const PLAYER_HEIGHT = 1.8;
+export const EYE_HEIGHT = 1.6;
+export const PLAYER_RADIUS = 0.3;
+export const STEP_UP = 0.5; // highest ledge you can walk up without jumping
+
+/** How the world is drawn. */
+export const TEXELS_PER_METRE = 32;
+
+export const snapHeight = (y: number) => Math.round(y / HEIGHT_STEP) * HEIGHT_STEP;

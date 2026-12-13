@@ -23,6 +23,7 @@ describe("parseEdit", () => {
     expect(() => parseEdit({ op: "raise", x: 1, z: 1, radius: 0, amount: 1 })).toThrow(/radius must be more than 0/);
     expect(() => parseEdit({ op: "raise", x: 1, z: 1, radius: 2, amount: 1, shape: "star" })).toThrow(/circle, box/);
     expect(() => parseEdit({ op: "x" })).toThrow(EditError);
+    expect(() => parseEdit({ op: "flatten", x: 1, z: 1, radius: 3, height: "" })).toThrow(/height is empty/);
   });
 });
 
@@ -93,6 +94,40 @@ describe("ramp", () => {
     expect(t.heightAt(50, 30)).toBe(8);
     expect(t.heightAt(30, 31.5)).toBeCloseTo(4, 1); // inside the strip
     expect(t.heightAt(30, 40)).toBe(0); // well outside
+  });
+});
+
+describe("path", () => {
+  it("follows its points, sloping evenly along its length", () => {
+    const t = flat();
+    // An L: 20 m east then 20 m south, rising 0 to 8 m.
+    applyEdit(t, parseEdit({ op: "path", points: "10,10/30,10/30,30", heights: "0/4/8", width: 2, edge: 1 }));
+    expect(t.heightAt(20, 10)).toBeCloseTo(2, 1);
+    expect(t.heightAt(30, 10)).toBeCloseTo(4, 1);
+    expect(t.heightAt(30, 20)).toBeCloseTo(6, 1);
+    expect(t.heightAt(30, 30)).toBeCloseTo(8, 1);
+    expect(t.heightAt(20, 20)).toBe(0); // inside the L, away from the strip
+  });
+
+  it("checks its points and heights", () => {
+    expect(() => parseEdit({ op: "path", points: "10,10" })).toThrow(/2 to 256 points/);
+    expect(() => parseEdit({ op: "path", points: "10,10/20" })).toThrow(/x,z\/x,z/);
+    expect(() => parseEdit({ op: "path", points: "1,1/2,2/3,3", heights: "0/1" })).toThrow(/one height per point/);
+    expect(
+      parseEdit({
+        op: "path",
+        points: [
+          [1, 2],
+          [3, 4],
+        ],
+      }),
+    ).toEqual({
+      op: "path",
+      points: [
+        [1, 2],
+        [3, 4],
+      ],
+    });
   });
 });
 

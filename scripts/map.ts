@@ -25,6 +25,7 @@ import {
   parseEdit,
   SplitMode,
   type Terrain,
+  WALKABLE_SLOPE,
   type WorldMap,
   walkRoute,
 } from "@eightway/engine-shared";
@@ -41,6 +42,8 @@ const KEEP_HISTORY = 30;
 
 class UsageError extends Error {}
 
+const SLOPE_DEG = Math.round((Math.atan(WALKABLE_SLOPE) * 180) / Math.PI);
+
 const HELP = `eightway map tool
 
 Maps are files in apps/web/public/maps: <name>.ewmap, plus <name>.changes.txt, every
@@ -50,20 +53,29 @@ http://localhost:5173/?map=<name>), or on the dev site after you push.
 Units are metres. x runs east, z runs south, y is up; (0, 0) is the north-west corner.
 The ground is a grid of corners 1 m apart; heights are kept to 1/64 m.
 
+What players can climb: slopes up to ${SLOPE_DEG}° (${WALKABLE_SLOPE} m of rise per metre). Every rise
+in the ground is spread across at least one 1 m cell, so to make a bank or cliff players
+can't climb, it must rise more than ${WALKABLE_SLOPE} m between neighbouring corners. Players fall
+down anything steeper than they could climb. Jumps don't help on slopes.
+
 Look
   list                              every map
   info <map>                        size, heights, spawn, last changes
-  render <map> [--scale px/m] [--contour m] [--grid m] [--out file.png]
-                                    top-down picture: shaded relief, contours, grid in metres
-  shot <map> [--view name:x,y,z,yaw,pitch]...
-                                    screenshots in the game (starts a dev server if needed)
+  render <map> [--area x0,z0,x1,z1] [--scale px/m] [--contour m] [--grid m] [--out file.png]
+                                    top-down picture: shaded relief, contours, grid in metres;
+                                    --area draws just part of the map, larger
+  shot <map> [--view name:x,y,z,yaw,pitch[?url-params]]...
+                                    screenshots in the game (starts a dev server if needed):
+                                    by default from the spawn and from above; with --view, just
+                                    those. Add ?fog=0 or ?grid=1 to a view to change those.
   heights <map> <x> <z> [radius] [step]
                                     the heights around a point, as numbers
   walk <map> <x,z> <x,z>...         walk from the first point through the others, as a player
                                     would, and say whether they get there
 
 Change
-  new <map> <x>x<z> [height]        a flat map, e.g. "new valley 256x192 2"
+  new <map> <x>x<z> [height] [--force]
+                                    a flat map, e.g. "new valley 256x192 2"; --force replaces one
   edit <map> <edit> key=value...    one edit, e.g. "edit valley raise x=40 z=60 radius=10 amount=4"
   batch <map> <file | ->            many edits from a file (or stdin), one per line, as above
                                     without "edit <map>"; # starts a comment. All or nothing.
@@ -91,10 +103,8 @@ const COMMANDS: Record<string, (args: string[]) => void> = {
     if (!spec) throw new UsageError(`No help for "${topic}". Try: bun run map help`);
     console.log(`${topic}: ${spec.help}\n\n  bun run map edit <map> ${spec.example}\n`);
     for (const p of spec.params) {
-      const kind = p.type === "number" ? "metres" : p.type.join(" | ");
-      console.log(
-        `  ${(p.required ? p.name : `[${p.name}]`).padEnd(10)} ${p.help}${p.type === "number" ? "" : ` (${kind})`}`,
-      );
+      const words = typeof p.type === "string" ? "" : ` (${p.type.join(" | ")})`;
+      console.log(`  ${(p.required ? p.name : `[${p.name}]`).padEnd(10)} ${p.help}${words}`);
     }
   },
 
@@ -129,16 +139,22 @@ const COMMANDS: Record<string, (args: string[]) => void> = {
     );
   },
 
-  new([name, dims, height = "0"]) {
+  new(args) {
+    const force = args.includes("--force");
+    const [name, dims, height = "0"] = args.filter((a) => a !== "--force");
     const path = mapPath(name, false);
-    if (existsSync(path)) throw new UsageError(`${rel(path)} already exists. Pick another name, or edit it.`);
+    if (existsSync(path) && !force) {
+      throw new UsageError(
+        `${rel(path)} already exists. Pick another name, edit it, or add --force to start it again.`,
+      );
+    }
     const match = /^(\d+)x(\d+)$/.exec(dims ?? "");
     if (!match) throw new UsageError('Give the size in metres as <x>x<z>, e.g. "new valley 256x192"');
     const [sx, sz] = [Number(match[1]), Number(match[2])];
     if (sx < 8 || sz < 8 || sx > 4096 || sz > 4096) throw new UsageError("Maps are 8 to 4096 m on each side");
     const h = number(height, "height");
     const m = newMap(basename(path, ".ewmap"), sx, sz, h);
-    save(path, m, `new ${sx}x${sz} ${h}`, { fresh: true });
+    save(path, m, `new ${sx}x${sz} ${h}`, { fresh: true }); // a replaced map can still be undone
     console.log(`Made ${rel(path)}: ${size(m)}, flat at ${h} m.`);
   },
 
@@ -235,7 +251,16 @@ const COMMANDS: Record<string, (args: string[]) => void> = {
     const scale = flag(rest, "--scale");
     const contour = flag(rest, "--contour");
     const grid = flag(rest, "--grid");
+    const areaFlag = flag(rest, "--area");
+    let area: [number, number, number, number] | undefined;
+    if (areaFlag) {
+      const v = areaFlag.split(",").map((n) => number(n, "--area"));
+      if (v.length !== 4 || v[2] <= v[0] || v[3] <= v[1])
+        throw new UsageError("--area is x0,z0,x1,z1 with x1 > x0 and z1 > z0");
+      area = [v[0], v[1], v[2], v[3]];
+    }
     const r = renderMap(m, {
+      area,
       scale: scale ? number(scale, "--scale") : undefined,
       contour: contour ? number(contour, "--contour") : undefined,
       grid: grid ? number(grid, "--grid") : undefined,
@@ -246,7 +271,7 @@ const COMMANDS: Record<string, (args: string[]) => void> = {
     console.log(
       [
         `Wrote ${rel(out)}`,
-        `  north is up; ${r.scale} px per metre; the map starts ${r.margin} px in from the top and left`,
+        `  x ${r.area[0]} to ${r.area[2]}, z ${r.area[1]} to ${r.area[3]}; north is up; ${r.scale} px per metre, starting ${r.margin} px in from the top and left`,
         `  numbers along the top are x (metres east), down the left are z (metres south); grid every ${r.grid} m`,
         `  contours every ${r.contour} m (darker every ${r.contour * 5} m); dark green is low (${fmt(range.min)} m), pale is high (${fmt(range.max)} m)`,
         "  lit from the north-west; the red dot is the spawn, its tick the way players face",
@@ -275,7 +300,12 @@ const COMMANDS: Record<string, (args: string[]) => void> = {
     const url = flag(rest, "--url");
     const args = ["bun", join(ROOT, "scripts/shot.ts"), "--map", m.info.name, "--out", out];
     if (url) args.push("--url", url);
-    for (const v of views) args.push("--view", v);
+    for (const v of views) {
+      if (!/^[\w-]+:-?[\d.]+(,-?[\d.]+){4}(\?.*)?$/.test(v ?? "")) {
+        throw new UsageError(`A view is name:x,y,z,yaw,pitch, e.g. "top:96,120,96,0,-89?fog=0", got "${v ?? ""}"`);
+      }
+      args.push("--view", v);
+    }
     const r = spawnSync(args, { stdout: "inherit", stderr: "inherit" });
     if (r.exitCode !== 0) process.exit(r.exitCode ?? 1);
     console.log("Views are name:x,y,z,yaw,pitch: the camera's position in metres, yaw and pitch in degrees");
@@ -420,9 +450,10 @@ function toEdit(parts: string[]): Edit {
 function formatEdit(e: Edit): string {
   const spec = EDITS[e.op];
   const rec = e as unknown as Record<string, unknown>;
-  return [e.op, ...spec.params.filter((p) => rec[p.name] !== undefined).map((p) => `${p.name}=${rec[p.name]}`)].join(
-    " ",
-  );
+  const value = (v: unknown) =>
+    Array.isArray(v) ? v.map((x) => (Array.isArray(x) ? x.join(",") : String(x))).join("/") : String(v);
+  const pairs = spec.params.filter((p) => rec[p.name] !== undefined).map((p) => `${p.name}=${value(rec[p.name])}`);
+  return [e.op, ...pairs].join(" ");
 }
 
 function splitPair(pair: string): [string, string] {

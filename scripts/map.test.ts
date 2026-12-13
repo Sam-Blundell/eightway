@@ -66,5 +66,7 @@ describe("map tool", () => {
     expect(map("edit", file, "raise", "x=1", "z=1", "size=3", "amount=1").out).toContain('raise has no "size"');
     expect(map("edit", file, "raise", "x=500", "z=1", "radius=3", "amount=1").out).toContain("off the map");
     expect(map("new", file, "64x48").out).toContain("already exists");
+    expect(map("shot", file, "--view", "spawn").out).toContain("A view is name:x,y,z,yaw,pitch");
+    expect(map("walk", file, "1,1", "60,40").ok).toBe(true);
   });
 });

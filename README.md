@@ -52,7 +52,7 @@ bun run map shot valley                            # screenshots in the game
 bun run map walk valley 246,119 160,130 100,142    # can a player walk this way?
 ```
 
-Edits: raise, lower, flatten, smooth, roughen, ramp (straight sloping strips for paths and riverbeds) and split. Brushes are circles or boxes with smooth, linear or hard edges.
+Edits: raise, lower, flatten, smooth, roughen, ramp (a straight sloping strip), path (a strip through several points: winding paths, roads, riverbeds) and split. Brushes are circles or boxes with smooth, linear or hard edges.
 
 ## Dev tools
 

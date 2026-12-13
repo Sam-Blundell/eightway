@@ -42,14 +42,27 @@ export type Edit =
       h2?: number;
       snap?: number;
     }
+  | {
+      op: "path";
+      /** Two or more [x, z] points, metres. */
+      points: [number, number][];
+      /** A height for each point, metres. Default: the ground at each point. */
+      heights?: number[];
+      width?: number;
+      edge?: number;
+      snap?: number;
+    }
   | { op: "split"; x: number; z: number; radius?: number; mode: "auto" | "nwse" | "nesw" };
 
 export type EditName = Edit["op"];
 
 interface Param {
   name: string;
-  /** Numbers, or one of a fixed set of words. */
-  type: "number" | readonly string[];
+  /**
+   * A number; a list of points written x,z/x,z/x,z; a list of numbers written a/b/c;
+   * or one of a fixed set of words.
+   */
+  type: "number" | "points" | "numbers" | readonly string[];
   required?: boolean;
   help: string;
 }
@@ -121,6 +134,21 @@ export const EDITS: Record<EditName, EditSpec> = {
       { name: "snap", type: "number", help: "round changed heights to a multiple of this, metres" },
     ],
   },
+  path: {
+    help: "A strip through several points, sloping evenly between their heights: winding paths, roads, riverbeds",
+    example: "path points=10,50/40,42/60,20 width=3 heights=0/3/6",
+    params: [
+      { name: "points", type: "points", required: true, help: "two or more points, x,z/x,z/..., metres" },
+      {
+        name: "heights",
+        type: "numbers",
+        help: "a height for each point, h/h/..., metres (default: the ground at each)",
+      },
+      { name: "width", type: "number", help: "width of the flat strip, metres (default 4)" },
+      { name: "edge", type: "number", help: "metres either side to blend into the ground (default 2)" },
+      { name: "snap", type: "number", help: "round changed heights to a multiple of this, metres" },
+    ],
+  },
   split: {
     help: "Choose which diagonal terrain cells split along. Normally automatic; force one only to fix a crease",
     example: "split x=40.5 z=60.5 mode=nesw",
@@ -154,11 +182,21 @@ export function parseEdit(raw: Record<string, unknown>): Edit {
   }
   for (const p of spec.params) {
     const v = raw[p.name];
-    if (v === undefined || v === "") {
+    if (v === undefined) {
       if (p.required) throw new EditError(`${name} needs ${p.name} (${p.help}). Example: ${spec.example}`);
       continue;
     }
-    if (p.type === "number") {
+    if (v === "") throw new EditError(`${name}: ${p.name} is empty. Give a value, or leave it out`);
+    if (p.type === "points") {
+      out[p.name] = parsePoints(name, p.name, v);
+    } else if (p.type === "numbers") {
+      const list = Array.isArray(v) ? v : String(v).split("/");
+      const nums = list.map(Number);
+      if (!nums.length || nums.some((n) => !Number.isFinite(n) || Math.abs(n) > LIMIT)) {
+        throw new EditError(`${name}: ${p.name} must be numbers separated by /, e.g. 0/2.5/6, got "${v}"`);
+      }
+      out[p.name] = nums;
+    } else if (p.type === "number") {
       const n = typeof v === "number" ? v : Number(v);
       if (!Number.isFinite(n) || Math.abs(n) > LIMIT) {
         throw new EditError(`${name}: ${p.name} must be a number of metres, got "${v}"`);
@@ -178,7 +216,25 @@ export function parseEdit(raw: Record<string, unknown>): Edit {
       throw new EditError(`${name}: ${k} must be 0 to 1`);
   }
   if ("edge" in out && !((out.edge as number) >= 0)) throw new EditError(`${name}: edge can't be negative`);
+  if (out.heights && (out.heights as number[]).length !== (out.points as unknown[]).length) {
+    throw new EditError(`${name}: give one height per point (${(out.points as unknown[]).length}), or none`);
+  }
   return out as unknown as Edit;
+}
+
+function parsePoints(name: string, key: string, v: unknown): [number, number][] {
+  const pairs = Array.isArray(v)
+    ? v
+    : String(v)
+        .split("/")
+        .map((p) => p.split(","));
+  const points = pairs.map((p) => (Array.isArray(p) ? p.map(Number) : []));
+  if (points.length < 2 || points.length > 256 || points.some((p) => p.length !== 2 || !p.every(Number.isFinite))) {
+    throw new EditError(
+      `${name}: ${key} must be 2 to 256 points written x,z/x,z/..., e.g. 10,50/40,42/60,20, got "${v}"`,
+    );
+  }
+  return points as [number, number][];
 }
 
 /** Enough to put back what an edit changed: the corners and split modes it touched. */
@@ -195,7 +251,8 @@ export interface EditRecord {
 /** Make an edit. Returns a record for revertEdit(), or null when nothing changed. */
 export function applyEdit(t: Terrain, e: Edit): EditRecord | null {
   if (e.op === "split") return applySplit(t, e);
-  const area = e.op === "ramp" ? rampArea(t, e) : brushArea(t, e);
+  const line = e.op === "ramp" ? strip(t, rampAsPath(e)) : e.op === "path" ? strip(t, e) : null;
+  const area = line ? line.area : brushArea(t, e as Brush);
   const { ix0, iz0, ix1, iz1 } = area;
   if (ix1 < ix0 || iz1 < iz0) return null;
   const record: EditRecord = { ix0, iz0, ix1, iz1, heights: readCorners(t, ix0, iz0, ix1, iz1) };
@@ -205,8 +262,7 @@ export function applyEdit(t: Terrain, e: Edit): EditRecord | null {
   const next = new Float64Array(record.heights.length);
   const weights = new Float64Array(record.heights.length);
   const s = t.spacing;
-  const centre = e.op === "ramp" ? 0 : t.heightAt(clampTo(e.x, t.sizeX), clampTo(e.z, t.sizeZ));
-  const ramp = e.op === "ramp" ? rampLine(t, e) : null;
+  const centre = "x" in e ? t.heightAt(clampTo(e.x, t.sizeX), clampTo(e.z, t.sizeZ)) : 0;
   let i = 0;
   for (let iz = iz0; iz <= iz1; iz++) {
     for (let ix = ix0; ix <= ix1; ix++, i++) {
@@ -215,11 +271,11 @@ export function applyEdit(t: Terrain, e: Edit): EditRecord | null {
       const z = iz * s;
       let w: number;
       let h = old;
-      if (e.op === "ramp" && ramp) {
-        const r = ramp(x, z);
+      if (line) {
+        const r = line.at(x, z);
         w = r.weight;
         h = old + (r.height - old) * w;
-      } else if (e.op !== "ramp") {
+      } else if (e.op !== "ramp" && e.op !== "path") {
         w = brushWeight(e, x, z);
         switch (e.op) {
           case "raise":
@@ -304,33 +360,66 @@ function brushArea(t: Terrain, b: Brush) {
   return cornerArea(t, b.x - b.radius, b.z - rz, b.x + b.radius, b.z + rz);
 }
 
-function rampArea(t: Terrain, r: Extract<Edit, { op: "ramp" }>) {
-  const reach = (r.width ?? 4) / 2 + (r.edge ?? 2);
-  return cornerArea(
-    t,
-    Math.min(r.x1, r.x2) - reach,
-    Math.min(r.z1, r.z2) - reach,
-    Math.max(r.x1, r.x2) + reach,
-    Math.max(r.z1, r.z2) + reach,
-  );
+type PathEdit = Extract<Edit, { op: "path" }>;
+
+function rampAsPath(r: Extract<Edit, { op: "ramp" }>): PathEdit {
+  const ends = r.h1 === undefined && r.h2 === undefined;
+  return {
+    op: "path",
+    points: [
+      [r.x1, r.z1],
+      [r.x2, r.z2],
+    ],
+    // A missing end height means the ground there.
+    heights: ends ? undefined : [r.h1 ?? Number.NaN, r.h2 ?? Number.NaN],
+    width: r.width,
+    edge: r.edge,
+  };
 }
 
-/** For each point: how strongly the ramp applies there and the height it wants. */
-function rampLine(t: Terrain, r: Extract<Edit, { op: "ramp" }>) {
+/**
+ * A flat strip along a line of points: the corners it covers, and for any point how
+ * strongly the strip applies there and the height it wants. Heights run evenly along
+ * the line's length between the points' heights.
+ */
+function strip(t: Terrain, p: PathEdit) {
   const ground = (x: number, z: number) => t.heightAt(clampTo(x, t.sizeX), clampTo(z, t.sizeZ));
-  const h1 = r.h1 ?? ground(r.x1, r.z1);
-  const h2 = r.h2 ?? ground(r.x2, r.z2);
-  const half = (r.width ?? 4) / 2;
-  const edge = r.edge ?? 2;
-  const lx = r.x2 - r.x1;
-  const lz = r.z2 - r.z1;
-  const len2 = lx * lx + lz * lz;
-  return (x: number, z: number) => {
-    const along = len2 > 0 ? clamp01(((x - r.x1) * lx + (z - r.z1) * lz) / len2) : 0;
-    const d = Math.hypot(x - (r.x1 + lx * along), z - (r.z1 + lz * along));
-    const weight = d <= half ? 1 : edge > 0 ? smoothstep(1 - (d - half) / edge) : 0;
-    return { weight, height: h1 + (h2 - h1) * along };
+  const pts = p.points;
+  const hs = pts.map(([x, z], i) => {
+    const h = p.heights?.[i];
+    return h === undefined || Number.isNaN(h) ? ground(x, z) : h;
+  });
+  const half = (p.width ?? 4) / 2;
+  const edge = p.edge ?? 2;
+  const reach = half + edge;
+  const xs = pts.map((q) => q[0]);
+  const zs = pts.map((q) => q[1]);
+  const area = cornerArea(
+    t,
+    Math.min(...xs) - reach,
+    Math.min(...zs) - reach,
+    Math.max(...xs) + reach,
+    Math.max(...zs) + reach,
+  );
+  const at = (x: number, z: number) => {
+    let best = Number.POSITIVE_INFINITY;
+    let height = hs[0];
+    for (let i = 0; i + 1 < pts.length; i++) {
+      const [x1, z1] = pts[i];
+      const lx = pts[i + 1][0] - x1;
+      const lz = pts[i + 1][1] - z1;
+      const len2 = lx * lx + lz * lz;
+      const along = len2 > 0 ? clamp01(((x - x1) * lx + (z - z1) * lz) / len2) : 0;
+      const d = Math.hypot(x - (x1 + lx * along), z - (z1 + lz * along));
+      if (d < best) {
+        best = d;
+        height = hs[i] + (hs[i + 1] - hs[i]) * along;
+      }
+    }
+    const weight = best <= half ? 1 : edge > 0 ? smoothstep(1 - (best - half) / edge) : 0;
+    return { weight, height };
   };
+  return { area, at };
 }
 
 /** Corners whose positions fall in [x0, x1] x [z0, z1] metres, clipped to the terrain. */

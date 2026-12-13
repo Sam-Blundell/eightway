@@ -1,7 +1,7 @@
 // Route checks: walk a player along waypoints with the real movement rule and report
 // whether they get there. For tests ("anything walkable gets a route test") and for the
 // map tool, so a map's paths can be checked without opening the game.
-import { SIM_DT, WALK_SPEED } from "../units.ts";
+import { SIM_DT, WALK_SPEED, WALKABLE_SLOPE } from "../units.ts";
 import { type MoveWorld, playerOnGround, step } from "./move.ts";
 
 export interface RouteResult {
@@ -57,9 +57,18 @@ export function walkRoute(
         bestAt = seconds;
       }
       if (seconds - bestAt > 2 || seconds > limit) {
+        // How steep is it ahead? Over the next half metre towards the goal.
+        const d = dist();
+        const ax = s.x + ((goal.x - s.x) / d) * 0.5;
+        const az = s.z + ((goal.z - s.z) / d) * 0.5;
+        const rise = (t.heightAt(ax, az) - t.heightAt(s.x, s.z)) / 0.5;
+        const why =
+          rise > WALKABLE_SLOPE
+            ? `the ground ahead rises ${rise.toFixed(2)} m per metre (${degrees(rise)}°); players climb at most ${WALKABLE_SLOPE} (${degrees(WALKABLE_SLOPE)}°)`
+            : "something ahead is too steep to climb";
         return {
           ...result(i),
-          problem: `stuck at (${s.x.toFixed(1)}, ${s.z.toFixed(1)}), ${dist().toFixed(1)} m short of waypoint ${i + 1}: too steep, or a ledge more than a step high`,
+          problem: `stuck at (${s.x.toFixed(1)}, ${s.z.toFixed(1)}), ${d.toFixed(1)} m short of waypoint ${i + 1}: ${why}`,
         };
       }
     }
@@ -81,3 +90,5 @@ export function walkRoute(
     return { ok: false, reached: 0, end: { x: from.x, y: 0, z: from.z }, seconds: 0, low: 0, high: 0, problem };
   }
 }
+
+const degrees = (slope: number) => Math.round((Math.atan(slope) * 180) / Math.PI);

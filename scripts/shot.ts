@@ -23,7 +23,19 @@ const out = opt("--out", "shots");
 const [w, h] = opt("--size", "960x540").split("x").map(Number);
 const views = all("--view").length
   ? all("--view")
-  : ["overview:48,14,92,0,-12", "hill:30,12,58,0,-20", "valley:68,4,72,10,-8", "top:48,45,48,0,-89?fog=0&grid=1"];
+  : [
+      "overview:72,16,152,0,-14",
+      "cliff:24,9,50,0,-12",
+      "terraces:72,10,50,0,-14",
+      "crater:120,10,46,0,-20",
+      "ridge:24,8,96,0,-12",
+      "rough:72,8,94,0,-14",
+      "channel:120,12,92,0,-30",
+      "diagonals:24,16,136,0,-40",
+      "small:72,10,134,0,-35",
+      "spike:120,10,140,0,-22",
+      "top:72,60,72,0,-89?fog=0",
+    ];
 
 const chrome =
   process.env.CHROME_PATH ??

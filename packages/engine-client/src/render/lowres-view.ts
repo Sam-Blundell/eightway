@@ -40,4 +40,15 @@ export class LowResView {
   render(scene: THREE.Scene) {
     this.renderer.render(scene, this.camera);
   }
+
+  /** What the last render cost: draw calls and triangles, plus what's held on the GPU. */
+  stats() {
+    const { render, memory } = this.renderer.info;
+    return {
+      calls: render.calls,
+      triangles: render.triangles,
+      geometries: memory.geometries,
+      textures: memory.textures,
+    };
+  }
 }

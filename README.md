@@ -33,6 +33,8 @@ Fly around a map or walk it: the terrain gallery by default, or `?map=<name>` fo
 | L          | copy a link to the current view                      |
 | H          | hide the info overlay                                |
 
+On a phone or tablet: put your left thumb down anywhere on the left half for a thumbstick, drag on the right half to look, and use the jump and walk/fly buttons. It works upright, but landscape gives a wider view.
+
 The overlay shows the build's commit, so you can tell which version you're looking at.
 
 ## Maps

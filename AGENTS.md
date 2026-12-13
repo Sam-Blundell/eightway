@@ -21,7 +21,7 @@ eightway is an engine for Daggerfall-style multiplayer worlds in the browser, pl
 - TypeScript, ES modules, explicit `.ts` extensions in relative imports.
 - Bun for installs and scripts. Vite + `@cloudflare/vite-plugin` for dev and build, configured in `cloudflare.config.ts`.
 - Vitest for tests. Physics changes come with tests; anything walkable gets a route test.
-- Before committing: `bun run test`, `bun run typecheck` and `bun run check` all pass.
+- Before pushing: `bun run ci` passes. It runs exactly what the deploy workflow runs (install, lint, typecheck, tests, build); a push that fails it never reaches the dev Worker.
 
 ## Cloudflare access for agents
 

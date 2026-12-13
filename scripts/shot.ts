@@ -48,8 +48,8 @@ for (const spec of views) {
   const [nums, extra = ""] = rest.split("?");
   const [x, y, z, yaw, pitch] = nums.split(",");
   const url = new URL(base);
-  Object.entries({ x, y, z, yaw, pitch }).forEach(([k, v]) => url.searchParams.set(k, v));
-  new URLSearchParams(extra).forEach((v, k) => url.searchParams.set(k, v));
+  for (const [k, v] of Object.entries({ x, y, z, yaw, pitch })) url.searchParams.set(k, v);
+  for (const [k, v] of new URLSearchParams(extra)) url.searchParams.set(k, v);
   await page.goto(url.toString(), { waitUntil: "load" });
   await page.waitForFunction(() => (window as { eightway?: { ready?: boolean } }).eightway?.ready, { timeout: 20000 });
   await new Promise((r) => setTimeout(r, 1200)); // let a few frames render and the HUD settle

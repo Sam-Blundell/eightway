@@ -18,17 +18,17 @@ Every push to `main` deploys to the dev Worker: <https://eightway-dev.samcalblun
 
 Fly around the test terrain. Click to capture the mouse.
 
-| Key | Does |
-| --- | --- |
-| W A S D | fly (forward follows where you look) |
-| Space / C | up / down |
-| Shift | faster |
-| Arrow keys | look, without the mouse |
-| R | switch resolution: 320×180-ish / 480×270-ish |
-| G | show the 2 m cell grid |
-| F | fog on / off |
-| L | copy a link to the current view |
-| H | hide the info overlay |
+| Key        | Does                                         |
+| ---------- | -------------------------------------------- |
+| W A S D    | fly (forward follows where you look)         |
+| Space / C  | up / down                                    |
+| Shift      | faster                                       |
+| Arrow keys | look, without the mouse                      |
+| R          | switch resolution: 320×180-ish / 480×270-ish |
+| G          | show the 2 m cell grid                       |
+| F          | fog on / off                                 |
+| L          | copy a link to the current view              |
+| H          | hide the info overlay                        |
 
 The overlay shows the build's commit, so you can tell which version you're looking at.
 

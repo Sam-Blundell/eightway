@@ -25,9 +25,12 @@ jobs:
       - run: bun run test
       - name: Stamp the build
         run: echo "{\"commit\":\"${GITHUB_SHA}\",\"built\":\"$(date -u +%FT%TZ)\"}" > apps/web/public/version.json
+      - name: Build
+        working-directory: apps/web
+        run: bunx cf build --mode dev
       - name: Deploy
         working-directory: apps/web
-        run: bunx cf deploy --mode dev
+        run: bunx cf deploy --prebuilt --mode dev
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}

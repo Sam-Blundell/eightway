@@ -107,7 +107,7 @@ export const EXHIBITS: Exhibit[] = [
     x: col(2),
     z: col(1),
     title: "Winding channel",
-    body: "A riverbed 3 m deep. Works, but where it runs diagonally the banks stair-step along the cells.",
+    body: "A riverbed 3 m deep. With fixed splits (press Y) its diagonal banks stair-step along the cells; fitted splits smooth them.",
     labelY: 5,
     height(lx, lz) {
       if (Math.abs(lx) > 22) return 0;
@@ -120,8 +120,8 @@ export const EXHIBITS: Exhibit[] = [
   {
     x: col(0),
     z: col(2),
-    title: "Diagonal ridges: breaks down",
-    body: "Left runs NW to SE, the way every cell is split, so its crest is clean. Right runs NE to SW, across the splits, so its crest saw-tooths. Letting each cell choose its split direction would fix this.",
+    title: "Diagonal ridges",
+    body: "Left runs NW to SE, right runs NE to SW. With one fixed split direction (press Y) the right-hand crest saw-tooths; with fitted splits, each cell picks its diagonal and both crests are clean.",
     labelY: 8,
     height(lx, lz) {
       return Math.max(ridgeAlong(lx + 9, lz, 1), ridgeAlong(lx - 9, lz, -1));
@@ -168,19 +168,26 @@ function ridgeAlong(x: number, z: number, dir: 1 | -1) {
   return 4 * Math.max(0, 1 - across / 3);
 }
 
-/** The gallery at a given terrain spacing in metres (2, 1 or 0.5): same shapes, sampled finer. */
-export function galleryTerrain(spacing = 2): Terrain {
+/** The intended surface: every exhibit's shape, in world metres. */
+export function galleryHeight(x: number, z: number): number {
+  let h = 0;
+  for (const e of EXHIBITS) {
+    const lx = x - e.x;
+    const lz = z - e.z;
+    if (Math.abs(lx) <= PLOT / 2 && Math.abs(lz) <= PLOT / 2) h += e.height(lx, lz);
+  }
+  return h;
+}
+
+/**
+ * The gallery at a given terrain spacing in metres (2, 1 or 0.5): same shapes, sampled
+ * finer. With fitSplits, each cell's diagonal is chosen to follow the shapes.
+ */
+export function galleryTerrain(spacing = 1, fitSplits = true): Terrain {
   const n = Math.round(SIZE_M / spacing);
   const t = new Terrain(n, n, 0, spacing);
-  t.shape((x, z) => {
-    let h = 0;
-    for (const e of EXHIBITS) {
-      const lx = x - e.x;
-      const lz = z - e.z;
-      if (Math.abs(lx) <= PLOT / 2 && Math.abs(lz) <= PLOT / 2) h += e.height(lx, lz);
-    }
-    return h;
-  });
+  t.shape(galleryHeight);
+  if (fitSplits) t.fitSplits(galleryHeight);
   return t;
 }
 

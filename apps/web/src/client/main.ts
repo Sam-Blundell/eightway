@@ -1,6 +1,7 @@
 // Checkpoint 1: look at the terrain. A free-flying camera and dev tools; walking arrives
 // in step 3. ?map=gallery (default) shows terrain exhibits; ?map=hills the original test map.
 // ?terrain=2|1|0.5 sets the terrain's corner spacing in metres; T cycles it live.
+// ?splits=fixed uses one diagonal for every cell instead of fitted splits; Y toggles it.
 import {
   applyEnvironment,
   FlyCamera,
@@ -16,7 +17,7 @@ import {
   terrainMesh,
   viewLink,
 } from "@eightway/engine-client";
-import { CELL } from "@eightway/engine-shared";
+import { CELL, TERRAIN_SPACING } from "@eightway/engine-shared";
 import * as THREE from "three";
 import { EXHIBITS, GALLERY_START, galleryTerrain } from "../world/gallery.ts";
 import { TEST_SIZE_M, testTerrain } from "../world/test-terrain.ts";
@@ -29,7 +30,8 @@ const fog = applyEnvironment(scene, OUTDOORS);
 const params = new URLSearchParams(location.search);
 const map = params.get("map") === "hills" ? "hills" : "gallery";
 const SPACINGS = [2, 1, 0.5];
-let spacing = SPACINGS.includes(Number(params.get("terrain"))) ? Number(params.get("terrain")) : 2;
+let spacing = SPACINGS.includes(Number(params.get("terrain"))) ? Number(params.get("terrain")) : TERRAIN_SPACING;
+let fitted = params.get("splits") !== "fixed";
 
 let terrain = buildTerrain();
 let mesh = terrainMesh(terrain);
@@ -49,12 +51,11 @@ const labels = new ScreenLabels(
 );
 
 function buildTerrain() {
-  return map === "hills" ? testTerrain(spacing) : galleryTerrain(spacing);
+  return map === "hills" ? testTerrain(spacing) : galleryTerrain(spacing, fitted);
 }
 
-/** Rebuild the terrain at a new spacing, keeping the camera where it is. */
-function setSpacing(next: number) {
-  spacing = next;
+/** Rebuild the terrain, keeping the camera where it is. */
+function rebuild() {
   terrain = buildTerrain();
   const gridOn = grid.visible;
   scene.remove(mesh, grid);
@@ -105,8 +106,14 @@ function tools() {
     hud.flash(grid.visible ? "grid on: 2 m building grid, faint lines = terrain corners" : "grid off");
   }
   if (keys.took("KeyT")) {
-    setSpacing(SPACINGS[(SPACINGS.indexOf(spacing) + 1) % SPACINGS.length]);
+    spacing = SPACINGS[(SPACINGS.indexOf(spacing) + 1) % SPACINGS.length];
+    rebuild();
     hud.flash(`terrain corners every ${spacing} m`);
+  }
+  if (keys.took("KeyY") && map === "gallery") {
+    fitted = !fitted;
+    rebuild();
+    hud.flash(fitted ? "fitted splits: each cell picks its diagonal" : "fixed splits: every cell NW-SE");
   }
   if (keys.took("KeyF")) {
     const on = fog.far !== OUTDOORS.fogFar;
@@ -142,13 +149,13 @@ function frame(now: number) {
   const ground = terrain.heightAt(v.x, v.z);
   const s = view.stats();
   hud.set([
-    `eightway ${build} · ${map} · terrain ${spacing} m${map === "gallery" && spacing !== 2 ? " (labels describe 2 m)" : ""} · ${view.width}x${view.resolution}`,
+    `eightway ${build} · ${map} · terrain ${spacing} m, ${fitted && map === "gallery" ? "fitted" : "fixed"} splits${map === "gallery" && spacing !== 2 ? " (labels describe 2 m)" : ""} · ${view.width}x${view.resolution}`,
     `${Math.round(perf.fps)} fps · cpu ${perf.cpuMs.toFixed(1)} ms · ${s.calls} draws · ${s.triangles.toLocaleString()} tris · ${s.geometries} geo · ${s.textures} tex`,
     `x ${v.x.toFixed(1)}  y ${v.y.toFixed(1)}  z ${v.z.toFixed(1)}  yaw ${Math.round((v.yaw * 180) / Math.PI)}°  pitch ${Math.round((v.pitch * 180) / Math.PI)}°`,
     `building cell ${Math.floor(v.x / CELL)},${Math.floor(v.z / CELL)}  ground ${Number.isNaN(ground) ? "-" : ground.toFixed(2)} m`,
     fly.locked
       ? ""
-      : "click to look · WASD fly · Space/C up/down · Shift fast\nR resolution · T terrain spacing · G grid · F fog · L copy view link · H hide",
+      : "click to look · WASD fly · Space/C up/down · Shift fast\nR resolution · T terrain spacing · Y splits · G grid · F fog · L copy view link · H hide",
   ]);
   hud.draw(now);
 }
@@ -156,5 +163,5 @@ requestAnimationFrame(frame);
 
 // For automated screenshots and poking around in the console.
 Object.assign(window, {
-  eightway: { scene, view, fly, map, ready: true, terrain: () => terrain, setSpacing },
+  eightway: { scene, view, fly, map, ready: true, terrain: () => terrain, rebuild },
 });

@@ -1,6 +1,6 @@
 // What you see must be what you stand on: the mesh's triangles must give the same
 // height as Terrain.heightAt() everywhere.
-import { Terrain } from "@eightway/engine-shared";
+import { Split, Terrain } from "@eightway/engine-shared";
 import { describe, expect, it } from "vitest";
 import { terrainGeometry } from "./terrain-mesh.ts";
 
@@ -18,6 +18,9 @@ function triHeight(a: number[], b: number[], c: number[], x: number, z: number) 
 describe.each([2, 1, 0.5])("terrain mesh at %s m spacing", (spacing) => {
   const t = new Terrain(6, 5, 0, spacing);
   t.shape((x, z) => Math.sin(x * 0.9) * 2 + Math.cos(z * 0.6) * 1.5 + x * 0.1);
+  // A mix of both split directions.
+  for (let cz = 0; cz < t.depth; cz++)
+    for (let cx = 0; cx < t.width; cx++) if ((cx * 7 + cz * 3) % 5 < 2) t.setSplit(cx, cz, Split.NeSw);
   const pos = terrainGeometry(t).getAttribute("position");
 
   it("has two triangles per cell", () => {

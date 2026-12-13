@@ -1,0 +1,61 @@
+# Runs Cloudflare CLI commands on request and commits their output back, so an agent
+# without direct Cloudflare access can read logs and resources.
+#
+# To use: on the `ops` branch, put one `cf ...` command per line in ops/commands.txt
+# and push. Results land in ops/results/<run>.md on the same branch.
+# Only plain `cf` commands are allowed: no pipes, redirects, `;`, `&`, `$` or backticks.
+name: Ops
+
+on:
+  push:
+    branches: [ops]
+    paths: [ops/commands.txt]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: ops
+  cancel-in-progress: false
+
+jobs:
+  run:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          ref: ops
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: latest
+      - run: bun install --frozen-lockfile
+      - name: Run commands
+        working-directory: apps/web
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          out="../../ops/results/$(date -u +%Y%m%dT%H%M%SZ)-${GITHUB_RUN_ID}.md"
+          mkdir -p ../../ops/results
+          echo "# Ops run ${GITHUB_RUN_ID} on ${GITHUB_SHA}" > "$out"
+          while IFS= read -r line || [ -n "$line" ]; do
+            case "$line" in ''|'#'*) continue ;; esac
+            if ! printf '%s' "$line" | grep -Eq '^cf [A-Za-z0-9 ._:/=,@"-]+$'; then
+              printf '\n## %s\n\nREFUSED: only plain cf commands are allowed.\n' "$line" >> "$out"
+              continue
+            fi
+            printf '\n## %s\n\n```\n' "$line" >> "$out"
+            set +e
+            timeout 90 bash -c "bunx $line" >> "$out" 2>&1
+            code=$?
+            set -e
+            printf '```\nexit code: %s\n' "$code" >> "$out"
+          done < ../../ops/commands.txt
+      - name: Commit results
+        run: |
+          git config user.name "ops-bot"
+          git config user.email "ops-bot@users.noreply.github.com"
+          git add ops/results
+          git commit -m "Ops results for run ${GITHUB_RUN_ID}" || exit 0
+          git push

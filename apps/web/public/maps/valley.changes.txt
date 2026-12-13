@@ -1,0 +1,20 @@
+2026-12-13T19:33:56 new 256x256 4
+2026-12-13T19:33:56 raise x=0 z=0 radius=70 amount=18
+2026-12-13T19:33:56 raise x=256 z=0 radius=80 amount=22
+2026-12-13T19:33:56 raise x=256 z=256 radius=70 amount=16
+2026-12-13T19:33:56 raise x=0 z=256 radius=60 amount=14
+2026-12-13T19:33:56 raise x=128 z=0 radius=40 amount=10
+2026-12-13T19:33:56 raise x=256 z=140 radius=50 amount=12
+2026-12-13T19:33:56 raise x=60 z=70 radius=30 radiusZ=12 shape=box amount=9
+2026-12-13T19:33:56 roughen x=60 z=70 radius=34 amount=2.5 scale=5 seed=3
+2026-12-13T19:33:56 ramp x1=96 z1=0 x2=104 z2=70 width=6 edge=5 h1=1.5 h2=1.2
+2026-12-13T19:33:56 ramp x1=104 z1=70 x2=88 z2=140 width=6 edge=5 h1=1.2 h2=0.9
+2026-12-13T19:33:56 ramp x1=88 z1=140 x2=110 z2=200 width=6 edge=5 h1=0.9 h2=0.6
+2026-12-13T19:33:56 ramp x1=110 z1=200 x2=104 z2=256 width=6 edge=5 h1=0.6 h2=0.3
+2026-12-13T19:33:56 flatten x=160 z=130 radius=28 falloff=linear height=6
+2026-12-13T19:33:56 flatten x=160 z=130 radius=20 falloff=none height=6
+2026-12-13T19:33:56 ramp x1=256 z1=118 x2=188 z2=126 width=4 edge=3 h2=6
+2026-12-13T19:33:56 ramp x1=134 z1=136 x2=98 z2=142 width=4 edge=3 h1=6 h2=2
+2026-12-13T19:33:56 smooth x=128 z=128 radius=128 strength=0.5
+2026-12-13T19:34:47 set spawn=246,119,90 description="A river valley with a raised terrace for a settlement. A test map made with the map tool."
+2026-12-13T19:34:47 smooth x=160 z=130 radius=26 strength=1

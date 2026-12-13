@@ -35,7 +35,21 @@ The overlay shows the build's commit, so you can tell which version you're looki
 
 ## Maps
 
-A map is one `.ewmap` file in `apps/web/public/maps`: terrain heights every 1 m, stored as whole 1/64 m steps in compressed 32 m chunks, with a small JSON header (name, description, spawn). Each terrain cell is two triangles; which diagonal it's split along is worked out from the heights around it, so ridges and banks in any direction stay clean. `bun run map help` lists the map tool's commands.
+A map is a `.ewmap` file in `apps/web/public/maps`, with a `.changes.txt` beside it listing every command that changed it. Open one with `?map=<name>`. Terrain corners are 1 m apart, heights are kept to 1/64 m, and each cell's diagonal is worked out from the heights around it, so ridges and banks in any direction stay clean.
+
+The map tool works the same for people and agents:
+
+```sh
+bun run map help                                   # everything below, and every edit's options
+bun run map new valley 256x192 2                   # a flat map, 2 m up
+bun run map edit valley raise x=40 z=60 radius=10 amount=4
+bun run map batch valley edits.txt                 # one edit per line, all or nothing
+bun run map undo valley
+bun run map render valley                          # top-down picture: shots/maps/valley.png
+bun run map shot valley                            # screenshots in the game
+```
+
+Edits: raise, lower, flatten, smooth, roughen, ramp (straight sloping strips for paths and riverbeds) and split. Brushes are circles or boxes with smooth, linear or hard edges.
 
 ## Dev tools
 

@@ -5,3 +5,6 @@ dist/
 .dev.vars
 *.log
 .DS_Store
+
+# Written by CI at deploy time
+apps/web/public/version.json

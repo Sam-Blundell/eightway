@@ -1,2 +1,4 @@
 # One cf command per line. Lines starting with # are ignored.
 cf auth whoami
+cf workers scripts search
+cf workers get

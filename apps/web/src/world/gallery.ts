@@ -1,7 +1,7 @@
 // A terrain gallery: labelled exhibits showing what heightmap terrain with corners every
 // 1 m can do, and where it breaks down. A dev map, not part of the game; the map file
 // is made from this with `bun run map generate gallery`.
-import { newMap, type WorldMap } from "@eightway/engine-shared";
+import { newMap, smoothstep as smooth, valueNoise, type WorldMap } from "@eightway/engine-shared";
 
 export interface Exhibit {
   x: number; // centre, metres
@@ -17,30 +17,6 @@ export interface Exhibit {
 const PLOT = 48; // metres between exhibit centres
 const SIZE_M = 144; // metres
 const col = (i: number) => PLOT / 2 + i * PLOT;
-
-const clamp01 = (t: number) => Math.min(1, Math.max(0, t));
-const smooth = (t: number) => {
-  const c = clamp01(t);
-  return c * c * (3 - 2 * c);
-};
-
-/** Deterministic value noise, so every client builds the same rough ground. */
-function valueNoise(x: number, z: number) {
-  const hash = (i: number, j: number) => {
-    let h = (i * 374761393 + j * 668265263) | 0;
-    h = Math.imul(h ^ (h >>> 13), 1274126177);
-    return ((h ^ (h >>> 16)) >>> 0) / 4294967296;
-  };
-  const xi = Math.floor(x);
-  const zi = Math.floor(z);
-  const u = smooth(x - xi);
-  const v = smooth(z - zi);
-  const a = hash(xi, zi);
-  const b = hash(xi + 1, zi);
-  const c = hash(xi, zi + 1);
-  const d = hash(xi + 1, zi + 1);
-  return a + (b - a) * u + (c - a) * v + (a - b - c + d) * u * v;
-}
 
 export const EXHIBITS: Exhibit[] = [
   // ---- north row: what it does well

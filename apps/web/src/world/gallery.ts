@@ -24,11 +24,12 @@ export const EXHIBITS: Exhibit[] = [
     x: col(0),
     z: col(0),
     title: "Cliff and ramp",
-    body: "An 8 m plateau. Its edges rise across one 1 m cell (83°): the steepest terrain can make, so every cliff leans a little. The ramp on the south side is 22°.",
+    body: "An 8 m plateau. Its edges rise across one 1 m cell (83°): the steepest terrain can make, so every cliff leans a little. The ramp on the south side is 27°.",
     labelY: 12,
     height(lx, lz) {
-      const plateau = Math.max(Math.abs(lx), Math.abs(lz)) <= 10 ? 8 : 0;
-      const ramp = Math.abs(lx) <= 4 && lz > 10 && lz < 30 ? 8 * (1 - (lz - 10) / 20) : 0;
+      const plateau = Math.max(Math.abs(lx), Math.abs(lz)) <= 8 ? 8 : 0;
+      // Down to the ground by the plot's edge, so it can be walked up from the bottom.
+      const ramp = Math.abs(lx) <= 4 && lz > 8 && lz < 24 ? 8 * (1 - (lz - 8) / 16) : 0;
       return Math.max(plateau, ramp);
     },
   },

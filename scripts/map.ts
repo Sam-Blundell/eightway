@@ -26,6 +26,7 @@ import {
   SplitMode,
   type Terrain,
   type WorldMap,
+  walkRoute,
 } from "@eightway/engine-shared";
 import { spawnSync } from "bun";
 import { decode as decodePng, encode as encodePng } from "fast-png";
@@ -58,6 +59,8 @@ Look
                                     screenshots in the game (starts a dev server if needed)
   heights <map> <x> <z> [radius] [step]
                                     the heights around a point, as numbers
+  walk <map> <x,z> <x,z>...         walk from the first point through the others, as a player
+                                    would, and say whether they get there
 
 Change
   new <map> <x>x<z> [height]        a flat map, e.g. "new valley 256x192 2"
@@ -296,6 +299,27 @@ const COMMANDS: Record<string, (args: string[]) => void> = {
         return (Number.isNaN(h) ? "-" : h.toFixed(1)).padStart(6);
       });
       console.log(`${fmtCoord(v).padStart(7)} ${row.join(" ")}`);
+    }
+  },
+
+  walk([name, ...points]) {
+    const m = read(mapPath(name));
+    if (points.length < 2)
+      throw new UsageError("Give a start and at least one more point, e.g. walk valley 246,119 160,130");
+    const [from, ...rest] = points.map((p) => {
+      const [x, z] = p.split(",").map((v) => number(v, "a point's x and z"));
+      return { x, z };
+    });
+    const r = walkRoute({ terrain: m.terrain }, from, rest);
+    const where = `ended at x ${fmt(r.end.x)}, z ${fmt(r.end.z)}, ${fmt(r.end.y)} m up, after ${r.seconds.toFixed(1)} s`;
+    if (r.ok)
+      console.log(
+        `Walkable: reached all ${rest.length} points; ${where}. Ground ran from ${fmt(r.low)} to ${fmt(r.high)} m.`,
+      );
+    else {
+      console.log(`Not walkable: reached ${r.reached} of ${rest.length} points. ${r.problem ?? ""}`);
+      if (r.seconds) console.log(`  ${where}`);
+      process.exitCode = 1;
     }
   },
 

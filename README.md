@@ -16,20 +16,22 @@ Every push to `main` deploys to the dev Worker: <https://eightway-dev.samcalblun
 
 ## In the browser (checkpoint 1)
 
-Fly around a map: the terrain gallery by default, or `?map=<name>` for any map in `apps/web/public/maps`. Click to capture the mouse.
+Fly around a map or walk it: the terrain gallery by default, or `?map=<name>` for any map in `apps/web/public/maps`. `?walk=1` starts on foot. Click to capture the mouse.
 
-| Key        | Does                                         |
-| ---------- | -------------------------------------------- |
-| W A S D    | fly (forward follows where you look)         |
-| Space / C  | up / down                                    |
-| Shift      | faster                                       |
-| Arrow keys | look, without the mouse                      |
-| R          | switch resolution: 320×180-ish / 480×270-ish |
-| G          | show the 2 m cell grid                       |
-| Y          | one fixed diagonal for every terrain cell    |
-| F          | fog on / off                                 |
-| L          | copy a link to the current view              |
-| H          | hide the info overlay                        |
+| Key        | Does                                                 |
+| ---------- | ---------------------------------------------------- |
+| V          | switch between walking and flying                    |
+| W A S D    | walk, or fly (flying forward follows where you look) |
+| Shift      | run, or fly faster                                   |
+| Space      | jump, or fly up                                      |
+| C          | fly down                                             |
+| Arrow keys | look, without the mouse                              |
+| R          | switch resolution: 320×180-ish / 480×270-ish         |
+| G          | show the 2 m cell grid                               |
+| Y          | one fixed diagonal for every terrain cell            |
+| F          | fog on / off                                         |
+| L          | copy a link to the current view                      |
+| H          | hide the info overlay                                |
 
 The overlay shows the build's commit, so you can tell which version you're looking at.
 
@@ -47,6 +49,7 @@ bun run map batch valley edits.txt                 # one edit per line, all or n
 bun run map undo valley
 bun run map render valley                          # top-down picture: shots/maps/valley.png
 bun run map shot valley                            # screenshots in the game
+bun run map walk valley 246,119 160,130 100,142    # can a player walk this way?
 ```
 
 Edits: raise, lower, flatten, smooth, roughen, ramp (straight sloping strips for paths and riverbeds) and split. Brushes are circles or boxes with smooth, linear or hard edges.

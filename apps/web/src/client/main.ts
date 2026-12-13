@@ -1,5 +1,6 @@
-// Look at a map. A free-flying camera and dev tools; walking arrives in checkpoint 1 step 3.
+// Fly around a map or walk it, with dev tools.
 // ?map=<name> loads public/maps/<name>.ewmap (default: gallery, the terrain exhibits).
+// ?walk=1 starts on foot (at the spawn, or at x and z if given); V switches.
 // Y switches every cell to one fixed diagonal and back, to compare with automatic splits.
 import {
   applyEnvironment,
@@ -7,6 +8,7 @@ import {
   gridOverlay,
   Hud,
   Keys,
+  Look,
   LowResView,
   loadMap,
   OUTDOORS,
@@ -15,9 +17,11 @@ import {
   readView,
   ScreenLabels,
   terrainMesh,
+  type View,
   viewLink,
+  Walker,
 } from "@eightway/engine-client";
-import { CELL, SplitMode, type WorldMap } from "@eightway/engine-shared";
+import { CELL, EYE_HEIGHT, PLAYER_RADIUS, playerOnGround, SplitMode, type WorldMap } from "@eightway/engine-shared";
 import * as THREE from "three";
 import { EXHIBITS, GALLERY_START } from "../world/gallery.ts";
 
@@ -76,8 +80,30 @@ function start(map: WorldMap) {
     mapName === "gallery"
       ? GALLERY_START
       : { x: spawn.x, y: (terrain.heightAt(spawn.x, spawn.z) || 0) + 6, z: spawn.z, yaw: spawn.yaw ?? 0, pitch: -0.15 };
-  const fly = new FlyCamera(view.camera, canvas, keys, readView(location.search, fallback));
+  const start = readView(location.search, fallback);
+  const look = new Look(canvas, keys, start.yaw, start.pitch);
+  const fly = new FlyCamera(view.camera, look, keys, start);
+  const world = { terrain };
+  let walker: Walker | null = null;
+  if (params.get("walk") === "1") {
+    const at = params.has("x") ? start : spawn;
+    startWalking(at.x, at.z);
+  }
   if (params.get("fog") === "0") setFog(false);
+
+  /** Put a player on the ground at (x, z), or at the spawn if that's off the map. */
+  function startWalking(x: number, z: number) {
+    const inside = terrain.contains(x, z);
+    const px = inside ? Math.min(Math.max(x, PLAYER_RADIUS), terrain.sizeX - PLAYER_RADIUS) : spawn.x;
+    const pz = inside ? Math.min(Math.max(z, PLAYER_RADIUS), terrain.sizeZ - PLAYER_RADIUS) : spawn.z;
+    walker = new Walker(view.camera, look, keys, world, playerOnGround(world, px, pz, look.yaw));
+  }
+
+  /** Where the camera is and where it's looking. */
+  function camera(): View {
+    const p = view.camera.position;
+    return { x: p.x, y: p.y, z: p.z, yaw: look.yaw, pitch: look.pitch };
+  }
 
   function setFog(on: boolean) {
     // "Off" pushes the fog out of reach. near must stay below far: equal values make
@@ -108,6 +134,19 @@ function start(map: WorldMap) {
       grid.visible = !grid.visible;
       hud.flash(grid.visible ? "grid on: 2 m building grid, faint lines = terrain corners" : "grid off");
     }
+    if (keys.took("KeyV")) {
+      if (walker) {
+        const p = view.camera.position;
+        fly.x = p.x;
+        fly.y = p.y;
+        fly.z = p.z;
+        walker = null;
+        hud.flash("flying");
+      } else {
+        startWalking(fly.x, fly.z);
+        hud.flash("walking: WASD, Shift to run, Space to jump");
+      }
+    }
     if (keys.took("KeyY")) {
       setFixedSplits(!fixedSplits);
       hud.flash(fixedSplits ? "fixed splits: every cell NW-SE" : "the map's own splits");
@@ -122,7 +161,10 @@ function start(map: WorldMap) {
       labels.visible = hud.visible;
     }
     if (keys.took("KeyL")) {
-      const link = viewLink(fly.view);
+      const url = new URL(location.href);
+      if (walker) url.searchParams.set("walk", "1");
+      else url.searchParams.delete("walk");
+      const link = viewLink(camera(), url.toString());
       history.replaceState(null, "", link);
       navigator.clipboard?.writeText(link).then(
         () => hud.flash("view link copied"),
@@ -137,27 +179,30 @@ function start(map: WorldMap) {
     const dt = Math.min(0.1, (now - last) / 1000);
     last = now;
     tools();
-    fly.update(dt);
+    look.update(dt);
+    if (walker) walker.update(dt);
+    else fly.update(dt);
     view.render(scene);
     labels.update(view.camera);
     perf.end();
 
-    const v = fly.view;
+    const v = camera();
     const ground = terrain.heightAt(v.x, v.z);
+    const p = walker?.state;
     const s = view.stats();
     hud.set([
-      `eightway ${build} · ${mapName} ${terrain.sizeX}x${terrain.sizeZ} m · ${fixedSplits ? "fixed" : "map's own"} splits · ${view.width}x${view.resolution}`,
+      `eightway ${build} · ${mapName} ${terrain.sizeX}x${terrain.sizeZ} m · ${walker ? "walking" : "flying"} · ${fixedSplits ? "fixed" : "map's own"} splits · ${view.width}x${view.resolution}`,
       `${Math.round(perf.fps)} fps · cpu ${perf.cpuMs.toFixed(1)} ms · ${s.calls} draws · ${s.triangles.toLocaleString()} tris · ${s.geometries} geo · ${s.textures} tex`,
       `x ${v.x.toFixed(1)}  y ${v.y.toFixed(1)}  z ${v.z.toFixed(1)}  yaw ${Math.round((v.yaw * 180) / Math.PI)}°  pitch ${Math.round((v.pitch * 180) / Math.PI)}°`,
-      `building cell ${Math.floor(v.x / CELL)},${Math.floor(v.z / CELL)}  ground ${Number.isNaN(ground) ? "-" : ground.toFixed(2)} m`,
-      fly.locked
+      `building cell ${Math.floor(v.x / CELL)},${Math.floor(v.z / CELL)}  ground ${Number.isNaN(ground) ? "-" : ground.toFixed(2)} m${p ? `  ${p.grounded ? "on the ground" : "in the air"}, eye ${EYE_HEIGHT} m` : ""}`,
+      look.locked
         ? ""
-        : "click to look · WASD fly · Space/C up/down · Shift fast\nR resolution · Y fixed splits · G grid · F fog · L copy view link · H hide",
+        : `click to look · ${walker ? "WASD walk · Shift run · Space jump" : "WASD fly · Space/C up/down · Shift fast"} · V ${walker ? "fly" : "walk"}\nR resolution · Y fixed splits · G grid · F fog · L copy view link · H hide`,
     ]);
     hud.draw(now);
   }
   requestAnimationFrame(frame);
 
   // For automated screenshots and poking around in the console.
-  Object.assign(window, { eightway: { scene, view, fly, map, ready: true } });
+  Object.assign(window, { eightway: { scene, view, fly, walker: () => walker, map, ready: true } });
 }

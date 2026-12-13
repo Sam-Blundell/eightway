@@ -22,6 +22,19 @@ export const PLAYER_HEIGHT = 1.8;
 export const EYE_HEIGHT = 1.6;
 export const PLAYER_RADIUS = 0.3;
 export const STEP_UP = 0.5; // highest ledge you can walk up without jumping
+export const STEP_DOWN = 0.6; // how far the ground can drop while you stay on it (slopes, stairs)
+/** Steepest ground you can walk up, as rise over run: 1.73 is about 60 degrees. */
+export const WALKABLE_SLOPE = 1.73;
+
+/** Moving. */
+export const WALK_SPEED = 3.6; // m/s
+export const RUN_SPEED = 6.0;
+export const GRAVITY = 18; // m/s², a little stronger than real for snappy jumps
+export const JUMP_SPEED = 6.4; // about 1.1 m high
+
+/** The simulation runs in fixed ticks, the same on client and server. */
+export const SIM_HZ = 30;
+export const SIM_DT = 1 / SIM_HZ;
 
 /** How the world is drawn. */
 export const TEXELS_PER_METRE = 32;

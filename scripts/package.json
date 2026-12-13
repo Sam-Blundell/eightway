@@ -1,0 +1,8 @@
+{
+  "name": "@eightway/scripts",
+  "private": true,
+  "type": "module",
+  "dependencies": {
+    "@eightway/engine-shared": "workspace:*"
+  }
+}

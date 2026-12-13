@@ -1,0 +1,19 @@
+{
+  "name": "@eightway/engine-client",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "test": "vitest run --passWithNoTests"
+  },
+  "dependencies": {
+    "@eightway/engine-shared": "workspace:*",
+    "three": "^0.187.0"
+  },
+  "devDependencies": {
+    "vitest": "^5.1.2",
+    "@types/three": "^0.187.0"
+  }
+}

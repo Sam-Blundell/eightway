@@ -1,0 +1,40 @@
+2026-12-13T19:44:51 new 192x192 4
+2026-12-13T19:44:52 roughen x=96 z=96 radius=96 shape=box amount=0.4 scale=16 seed=7
+2026-12-13T19:44:52 ramp x1=6 z1=4 x2=50 z2=58 width=7 edge=1 h1=1.6 h2=1.4
+2026-12-13T19:44:52 ramp x1=50 z1=58 x2=96 z2=96 width=7 edge=1 h1=1.4 h2=1.2
+2026-12-13T19:44:52 ramp x1=96 z1=96 x2=140 z2=134 width=7 edge=1 h1=1.2 h2=1
+2026-12-13T19:44:52 ramp x1=140 z1=134 x2=188 z2=186 width=7 edge=1 h1=1 h2=0.8
+2026-12-13T19:44:52 flatten x=50 z=58 radius=3.5 falloff=none height=1.4
+2026-12-13T19:44:52 flatten x=96 z=96 radius=3.5 falloff=none height=1.2
+2026-12-13T19:44:52 flatten x=140 z=134 radius=3.5 falloff=none height=1
+2026-12-13T19:44:52 ramp x1=87 z1=106.7 x2=92.8 z2=99.8 width=5 edge=1.5 h2=2.6
+2026-12-13T19:44:52 ramp x1=92.8 z1=99.8 x2=99.2 z2=92.2 width=5 edge=1.5 h1=2.6 h2=2.6
+2026-12-13T19:44:52 ramp x1=99.2 z1=92.2 x2=105 z2=85.3 width=5 edge=1.5 h1=2.6
+2026-12-13T19:44:52 roughen x=40 z=152 radius=34 amount=2 scale=4 seed=3
+2026-12-13T19:44:52 roughen x=40 z=152 radius=30 amount=0.8 scale=2 seed=5
+2026-12-13T19:44:52 roughen x=40 z=152 radius=24 snap=0.25 amount=0.5 scale=1 seed=9
+2026-12-13T19:44:52 raise x=150 z=44 radius=19.8 falloff=linear amount=49.5
+2026-12-13T19:44:52 flatten x=150 z=44 radius=15 falloff=none height=16
+2026-12-13T19:44:52 raise x=150 z=44 radius=12.5 falloff=none amount=1.5
+2026-12-13T19:44:52 smooth x=150 z=44 radius=14 strength=0.6
+2026-12-13T19:44:52 flatten x=150 z=44 radius=10 falloff=none height=16
+2026-12-13T19:44:52 ramp x1=134.8 z1=59.2 x2=139.4 z2=62.3 width=3 edge=1.5 h1=4 h2=4.67
+2026-12-13T19:44:52 ramp x1=139.4 z1=62.3 x2=144.6 z2=64.1 width=3 edge=1.5 h1=4.67 h2=5.33
+2026-12-13T19:44:52 ramp x1=144.6 z1=64.1 x2=150 z2=64.5 width=3 edge=1.5 h1=5.33 h2=6
+2026-12-13T19:44:52 ramp x1=150 z1=64.5 x2=155.2 z2=63.5 width=3 edge=1.5 h1=6 h2=6.67
+2026-12-13T19:44:52 ramp x1=155.2 z1=63.5 x2=159.9 z2=61.2 width=3 edge=1.5 h1=6.67 h2=7.33
+2026-12-13T19:44:52 ramp x1=159.9 z1=61.2 x2=163.8 z2=57.8 width=3 edge=1.5 h1=7.33 h2=8
+2026-12-13T19:44:52 ramp x1=163.8 z1=57.8 x2=166.6 z2=53.6 width=3 edge=1.5 h1=8 h2=8.67
+2026-12-13T19:44:52 ramp x1=166.6 z1=53.6 x2=168.2 z2=48.9 width=3 edge=1.5 h1=8.67 h2=9.33
+2026-12-13T19:44:52 ramp x1=168.2 z1=48.9 x2=168.5 z2=44 width=3 edge=1.5 h1=9.33 h2=10
+2026-12-13T19:44:52 ramp x1=168.5 z1=44 x2=167.5 z2=39.3 width=3 edge=1.5 h1=10 h2=10.67
+2026-12-13T19:44:52 ramp x1=167.5 z1=39.3 x2=165.4 z2=35.1 width=3 edge=1.5 h1=10.67 h2=11.33
+2026-12-13T19:44:52 ramp x1=165.4 z1=35.1 x2=162.4 z2=31.6 width=3 edge=1.5 h1=11.33 h2=12
+2026-12-13T19:44:52 ramp x1=162.4 z1=31.6 x2=158.6 z2=29.1 width=3 edge=1.5 h1=12 h2=12.67
+2026-12-13T19:44:52 ramp x1=158.6 z1=29.1 x2=154.4 z2=27.7 width=3 edge=1.5 h1=12.67 h2=13.33
+2026-12-13T19:44:52 ramp x1=154.4 z1=27.7 x2=150 z2=27.5 width=3 edge=1.5 h1=13.33 h2=14
+2026-12-13T19:44:52 ramp x1=150 z1=27.5 x2=145.8 z2=28.4 width=3 edge=1.5 h1=14 h2=14.67
+2026-12-13T19:44:52 ramp x1=145.8 z1=28.4 x2=142.1 z2=30.3 width=3 edge=1.5 h1=14.67 h2=15.33
+2026-12-13T19:44:52 ramp x1=142.1 z1=30.3 x2=139 z2=33 width=3 edge=1.5 h1=15.33 h2=16
+2026-12-13T19:44:52 ramp x1=139 z1=33 x2=144.3 z2=38.3 width=3 edge=0.5 h1=16 h2=16
+2026-12-13T19:44:52 set spawn=96,186,0 description="A river crossing: one shallow ford mid-river, a hill fort to the north-east, rocky ground to the south-west."

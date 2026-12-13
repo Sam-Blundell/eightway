@@ -40,3 +40,24 @@ describe("valley", () => {
     expect(r.ok).toBe(true);
   });
 });
+
+describe("crossing", () => {
+  const m = load("crossing");
+  // The path spirals up the fort's hill from the south-west.
+  const path =
+    "134.8,59.2 139.4,62.3 144.6,64.1 150,64.5 155.2,63.5 159.9,61.2 163.8,57.8 166.6,53.6 168.2,48.9 168.5,44 167.5,39.3 165.4,35.1 162.4,31.6 158.6,29.1 154.4,27.7 150,27.5 145.8,28.4 142.1,30.3 139,33"
+      .split(" ")
+      .map((p) => {
+        const [x, z] = p.split(",").map(Number);
+        return { x, z };
+      });
+  it("from the spawn, over the ford and up the path into the fort", () => {
+    const r = walkRoute(m, m.info.spawn ?? { x: 0, z: 0 }, [{ x: 96, z: 96 }, ...path, { x: 150, z: 45 }]);
+    expect(r.problem).toBeUndefined();
+    expect(r.high).toBeGreaterThan(15);
+  });
+  it("not straight up the fort's side, nor across the river away from the ford", () => {
+    expect(walkRoute(m, { x: 110, z: 45 }, [{ x: 150, z: 45 }]).ok).toBe(false);
+    expect(walkRoute(m, { x: 40, z: 60 }, [{ x: 60, z: 40 }]).ok).toBe(false);
+  });
+});

@@ -11,8 +11,9 @@
     "dev": "bun run --filter @eightway/web dev",
     "build": "bun run --filter @eightway/web build",
     "test": "bun run --filter '*' test",
-    "typecheck": "tsc -p packages/engine-shared && tsc -p packages/engine-client && tsc -p packages/engine-server && tsc -p packages/game && tsc -p apps/web && tsc -p apps/web/tsconfig.worker.json",
-    "check": "biome check ."
+    "typecheck": "tsc -p packages/engine-shared && tsc -p packages/engine-client && tsc -p packages/engine-server && tsc -p packages/game && tsc -p apps/web && tsc -p apps/web/tsconfig.worker.json && tsc -p scripts",
+    "check": "biome check .",
+    "shot": "bun scripts/shot.ts"
   },
   "devDependencies": {
     "@biomejs/biome": "^2.6.11",

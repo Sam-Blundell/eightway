@@ -8,3 +8,4 @@ dist/
 
 # Written by CI at deploy time
 apps/web/public/version.json
+shots/

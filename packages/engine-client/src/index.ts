@@ -1,2 +1,12 @@
 // Browser side: rendering, input, sprites, prediction, networking.
-export {};
+
+// Dev tools.
+export { FlyCamera, type View } from "./dev/fly-camera.ts";
+export { gridOverlay } from "./dev/grid-overlay.ts";
+export { Hud } from "./dev/hud.ts";
+export { Keys } from "./dev/keys.ts";
+export { readView, viewLink } from "./dev/view-link.ts";
+export { applyEnvironment, type Environment, OUTDOORS } from "./render/environment.ts";
+export { LowResView, RESOLUTIONS } from "./render/lowres-view.ts";
+export { terrainGeometry, terrainMesh } from "./render/terrain-mesh.ts";
+export { pixelate, TILE, texture } from "./render/textures.ts";

@@ -1,6 +1,6 @@
 // What you see must be what you stand on: the mesh's triangles must give the same
 // height as Terrain.heightAt() everywhere.
-import { CELL, Terrain } from "@eightway/engine-shared";
+import { Terrain } from "@eightway/engine-shared";
 import { describe, expect, it } from "vitest";
 import { terrainGeometry } from "./terrain-mesh.ts";
 
@@ -15,8 +15,8 @@ function triHeight(a: number[], b: number[], c: number[], x: number, z: number) 
   return w1 * a[1] + w2 * b[1] + w3 * c[1];
 }
 
-describe("terrain mesh", () => {
-  const t = new Terrain(6, 5);
+describe.each([2, 1, 0.5])("terrain mesh at %s m spacing", (spacing) => {
+  const t = new Terrain(6, 5, 0, spacing);
   t.shape((x, z) => Math.sin(x * 0.9) * 2 + Math.cos(z * 0.6) * 1.5 + x * 0.1);
   const pos = terrainGeometry(t).getAttribute("position");
 
@@ -37,7 +37,7 @@ describe("terrain mesh", () => {
     for (let n = 0; n < 500; n++) {
       const x = rnd() * t.sizeX;
       const z = rnd() * t.sizeZ;
-      const cell = Math.floor(z / CELL) * t.width + Math.floor(x / CELL);
+      const cell = Math.floor(z / t.spacing) * t.width + Math.floor(x / t.spacing);
       const candidates = tris.slice(cell * 2, cell * 2 + 2).map(([a, b, c]) => triHeight(a, b, c, x, z));
       const drawn = candidates.find((h) => !Number.isNaN(h));
       expect(drawn).toBeDefined();

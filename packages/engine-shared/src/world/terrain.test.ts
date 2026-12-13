@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { CELL } from "../units.ts";
+import { TERRAIN_SPACING as CELL } from "../units.ts";
 import { Terrain } from "./terrain.ts";
 
 describe("Terrain", () => {
@@ -63,5 +63,19 @@ describe("Terrain", () => {
     expect(t.corner(0, 0)).toBe(0);
     expect(t.corner(1, 0)).toBe(CELL);
     expect(t.corner(2, 1)).toBe(2 * CELL);
+  });
+
+  it("supports finer spacing than the building grid", () => {
+    const t = new Terrain(8, 8, 0, 0.5);
+    expect(t.sizeX).toBe(4);
+    t.setCorner(2, 2, 1); // the corner at (1 m, 1 m)
+    expect(t.heightAt(1, 1)).toBe(1);
+    expect(t.heightAt(1.25, 1.25)).toBeCloseTo(0.5, 6); // halfway down the split diagonal
+    t.shape((x, z) => x + z);
+    expect(t.corner(8, 8)).toBe(8);
+  });
+
+  it("rejects a spacing that isn't positive", () => {
+    expect(() => new Terrain(2, 2, 0, 0)).toThrow();
   });
 });

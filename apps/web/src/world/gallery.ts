@@ -14,7 +14,7 @@ export interface Exhibit {
 }
 
 const PLOT = 48; // metres between exhibit centres
-const SIZE = 72; // cells (144 m)
+const SIZE_M = 144; // metres
 const col = (i: number) => PLOT / 2 + i * PLOT;
 
 const clamp01 = (t: number) => Math.min(1, Math.max(0, t));
@@ -152,6 +152,7 @@ export const EXHIBITS: Exhibit[] = [
     body: "One raised corner becomes a 4 m-wide spike. A one-corner-thick 'wall' becomes a 4 m-wide tent. Walls, posts and overhangs need pieces, not terrain.",
     labelY: 9,
     height(lx, lz) {
+      // Exact corner positions: these land on corners at every spacing (2, 1, 0.5 m).
       if (lx === -8 && lz === 0) return 6;
       if (lz === 0 && lx >= 2 && lx <= 16) return 3;
       return 0;
@@ -167,8 +168,10 @@ function ridgeAlong(x: number, z: number, dir: 1 | -1) {
   return 4 * Math.max(0, 1 - across / 3);
 }
 
-export function galleryTerrain(): Terrain {
-  const t = new Terrain(SIZE, SIZE);
+/** The gallery at a given terrain spacing in metres (2, 1 or 0.5): same shapes, sampled finer. */
+export function galleryTerrain(spacing = 2): Terrain {
+  const n = Math.round(SIZE_M / spacing);
+  const t = new Terrain(n, n, 0, spacing);
   t.shape((x, z) => {
     let h = 0;
     for (const e of EXHIBITS) {
@@ -181,4 +184,4 @@ export function galleryTerrain(): Terrain {
   return t;
 }
 
-export const GALLERY_START = { x: col(1), y: 16, z: SIZE * 2 + 8, yaw: 0, pitch: -0.25 };
+export const GALLERY_START = { x: col(1), y: 16, z: SIZE_M + 8, yaw: 0, pitch: -0.25 };

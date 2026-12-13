@@ -2,10 +2,11 @@
 // every direction are easy to find. Not part of the game; replaced by real maps later.
 import { Terrain } from "@eightway/engine-shared";
 
-export const TEST_SIZE = 48; // cells (96 m)
+export const TEST_SIZE_M = 96;
 
-export function testTerrain(): Terrain {
-  const t = new Terrain(TEST_SIZE, TEST_SIZE);
+export function testTerrain(spacing = 2): Terrain {
+  const n = Math.round(TEST_SIZE_M / spacing);
+  const t = new Terrain(n, n, 0, spacing);
   t.shape((x, z) => {
     const roll = 0.7 * Math.sin(x * 0.11 + 0.4) * Math.cos(z * 0.09) + 0.35 * Math.sin(x * 0.05 + z * 0.07 + 1.3);
     const hill = bump(x, z, 30, 34, 16, 8);

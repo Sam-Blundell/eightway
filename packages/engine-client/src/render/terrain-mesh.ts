@@ -1,6 +1,6 @@
 // Draws a Terrain: two flat-shaded triangles per cell, split along the same diagonal
 // that Terrain.heightAt() uses, with world-space UVs so the texture keeps its scale.
-import { CELL, type Terrain } from "@eightway/engine-shared";
+import type { Terrain } from "@eightway/engine-shared";
 import * as THREE from "three";
 import { TILE, texture } from "./textures.ts";
 
@@ -8,8 +8,8 @@ export function terrainGeometry(t: Terrain): THREE.BufferGeometry {
   const pos: number[] = [];
   const uv: number[] = [];
   const vert = (ix: number, iz: number) => {
-    const x = ix * CELL;
-    const z = iz * CELL;
+    const x = ix * t.spacing;
+    const z = iz * t.spacing;
     pos.push(x, t.corner(ix, iz), z);
     uv.push(x / TILE, -z / TILE);
   };

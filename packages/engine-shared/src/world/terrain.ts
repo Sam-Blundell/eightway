@@ -1,37 +1,42 @@
-import { CELL } from "../units.ts";
+import { TERRAIN_SPACING } from "../units.ts";
 
 /**
- * Heightmap terrain over a grid of cells. Heights are stored per cell *corner*, so a
- * cell can slope. Each cell is two triangles split along its (x0, z0)-(x1, z1)
- * diagonal; heightAt() and the renderer must use the same split so what you see is
- * what you stand on.
+ * Heightmap terrain over a grid of terrain cells. Heights are stored per cell
+ * *corner*, so a cell can slope. Each cell is two triangles split along its
+ * (x0, z0)-(x1, z1) diagonal; heightAt() and the renderer must use the same split so
+ * what you see is what you stand on.
  *
- * Coordinates: x runs east, z runs south, y is up. Cell (cx, cz) covers
- * x in [cx * CELL, (cx + 1) * CELL) and z in [cz * CELL, (cz + 1) * CELL).
+ * Terrain cells are `spacing` metres across, which may be finer than the 2 m building
+ * grid (CELL). Coordinates: x runs east, z runs south, y is up. Terrain cell (cx, cz)
+ * covers x in [cx * spacing, (cx + 1) * spacing), and likewise for z.
  */
 export class Terrain {
-  /** Cells along x. */
+  /** Terrain cells along x. */
   readonly width: number;
-  /** Cells along z. */
+  /** Terrain cells along z. */
   readonly depth: number;
+  /** Metres between corners. */
+  readonly spacing: number;
   /** (width + 1) * (depth + 1) corner heights, row by row along x. */
   readonly heights: Float32Array;
 
-  constructor(width: number, depth: number, baseHeight = 0) {
+  constructor(width: number, depth: number, baseHeight = 0, spacing = TERRAIN_SPACING) {
     if (!Number.isInteger(width) || !Number.isInteger(depth) || width < 1 || depth < 1) {
       throw new Error(`Terrain size must be whole cells, got ${width} x ${depth}`);
     }
+    if (!(spacing > 0)) throw new Error(`Terrain spacing must be positive, got ${spacing}`);
     this.width = width;
     this.depth = depth;
+    this.spacing = spacing;
     this.heights = new Float32Array((width + 1) * (depth + 1)).fill(baseHeight);
   }
 
   /** Size in metres. */
   get sizeX() {
-    return this.width * CELL;
+    return this.width * this.spacing;
   }
   get sizeZ() {
-    return this.depth * CELL;
+    return this.depth * this.spacing;
   }
 
   /** Corner height. Corners outside the grid are clamped to the edge. */
@@ -54,8 +59,8 @@ export class Terrain {
   /** Terrain height at a world position, or NaN outside the terrain. */
   heightAt(x: number, z: number): number {
     if (!this.contains(x, z)) return Number.NaN;
-    const fx = x / CELL;
-    const fz = z / CELL;
+    const fx = x / this.spacing;
+    const fz = z / this.spacing;
     // The far edges belong to the last cell, not a cell beyond the grid.
     const cx = Math.min(Math.floor(fx), this.width - 1);
     const cz = Math.min(Math.floor(fz), this.depth - 1);
@@ -75,7 +80,7 @@ export class Terrain {
     for (let iz = 0; iz <= this.depth; iz++) {
       for (let ix = 0; ix <= this.width; ix++) {
         const i = iz * (this.width + 1) + ix;
-        this.heights[i] = f(ix * CELL, iz * CELL, this.heights[i]);
+        this.heights[i] = f(ix * this.spacing, iz * this.spacing, this.heights[i]);
       }
     }
   }

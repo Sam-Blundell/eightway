@@ -4,6 +4,12 @@
 /** The world grid. */
 export const CELL = 2; // metres per grid cell
 export const HEIGHT_STEP = 0.25; // pieces snap to this vertical step
+/**
+ * Default metres between terrain corners. Separate from CELL, the building grid,
+ * so terrain can be finer than walls and doors. Must divide CELL evenly.
+ * Under evaluation: 2, 1 or 0.5 (see the terrain gallery).
+ */
+export const TERRAIN_SPACING = 2;
 
 /** The player's body. */
 export const PLAYER_HEIGHT = 1.8;

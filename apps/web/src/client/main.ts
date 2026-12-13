@@ -1,5 +1,6 @@
 // Checkpoint 1: look at the terrain. A free-flying camera and dev tools; walking arrives
 // in step 3. ?map=gallery (default) shows terrain exhibits; ?map=hills the original test map.
+// ?terrain=2|1|0.5 sets the terrain's corner spacing in metres; T cycles it live.
 import {
   applyEnvironment,
   FlyCamera,
@@ -18,7 +19,7 @@ import {
 import { CELL } from "@eightway/engine-shared";
 import * as THREE from "three";
 import { EXHIBITS, GALLERY_START, galleryTerrain } from "../world/gallery.ts";
-import { TEST_SIZE, testTerrain } from "../world/test-terrain.ts";
+import { TEST_SIZE_M, testTerrain } from "../world/test-terrain.ts";
 
 const canvas = document.getElementById("game") as HTMLCanvasElement;
 const view = new LowResView(canvas);
@@ -27,8 +28,14 @@ const fog = applyEnvironment(scene, OUTDOORS);
 
 const params = new URLSearchParams(location.search);
 const map = params.get("map") === "hills" ? "hills" : "gallery";
-const terrain = map === "hills" ? testTerrain() : galleryTerrain();
-scene.add(terrainMesh(terrain));
+const SPACINGS = [2, 1, 0.5];
+let spacing = SPACINGS.includes(Number(params.get("terrain"))) ? Number(params.get("terrain")) : 2;
+
+let terrain = buildTerrain();
+let mesh = terrainMesh(terrain);
+let grid = gridOverlay(terrain);
+grid.visible = params.get("grid") === "1";
+scene.add(mesh, grid);
 const labels = new ScreenLabels(
   map === "gallery"
     ? EXHIBITS.map((e) => ({
@@ -40,15 +47,29 @@ const labels = new ScreenLabels(
       }))
     : [],
 );
-const grid = gridOverlay(terrain);
-grid.visible = params.get("grid") === "1";
-scene.add(grid);
+
+function buildTerrain() {
+  return map === "hills" ? testTerrain(spacing) : galleryTerrain(spacing);
+}
+
+/** Rebuild the terrain at a new spacing, keeping the camera where it is. */
+function setSpacing(next: number) {
+  spacing = next;
+  terrain = buildTerrain();
+  const gridOn = grid.visible;
+  scene.remove(mesh, grid);
+  mesh.geometry.dispose();
+  mesh = terrainMesh(terrain);
+  grid = gridOverlay(terrain);
+  grid.visible = gridOn;
+  scene.add(mesh, grid);
+}
 
 const keys = new Keys();
-const centre = (TEST_SIZE * CELL) / 2;
+const centre = TEST_SIZE_M / 2;
 const start = readView(
   location.search,
-  map === "hills" ? { x: centre, y: 6, z: TEST_SIZE * CELL - 6, yaw: 0, pitch: -0.15 } : GALLERY_START,
+  map === "hills" ? { x: centre, y: 6, z: TEST_SIZE_M - 6, yaw: 0, pitch: -0.15 } : GALLERY_START,
 );
 const fly = new FlyCamera(view.camera, canvas, keys, start);
 if (params.get("fog") === "0") setFog(false);
@@ -81,7 +102,11 @@ function tools() {
   }
   if (keys.took("KeyG")) {
     grid.visible = !grid.visible;
-    hud.flash(grid.visible ? "grid on (2 m cells)" : "grid off");
+    hud.flash(grid.visible ? "grid on: 2 m building grid, faint lines = terrain corners" : "grid off");
+  }
+  if (keys.took("KeyT")) {
+    setSpacing(SPACINGS[(SPACINGS.indexOf(spacing) + 1) % SPACINGS.length]);
+    hud.flash(`terrain corners every ${spacing} m`);
   }
   if (keys.took("KeyF")) {
     const on = fog.far !== OUTDOORS.fogFar;
@@ -117,17 +142,19 @@ function frame(now: number) {
   const ground = terrain.heightAt(v.x, v.z);
   const s = view.stats();
   hud.set([
-    `eightway ${build} · ${map} · ${view.width}x${view.resolution}`,
+    `eightway ${build} · ${map} · terrain ${spacing} m${map === "gallery" && spacing !== 2 ? " (labels describe 2 m)" : ""} · ${view.width}x${view.resolution}`,
     `${Math.round(perf.fps)} fps · cpu ${perf.cpuMs.toFixed(1)} ms · ${s.calls} draws · ${s.triangles.toLocaleString()} tris · ${s.geometries} geo · ${s.textures} tex`,
     `x ${v.x.toFixed(1)}  y ${v.y.toFixed(1)}  z ${v.z.toFixed(1)}  yaw ${Math.round((v.yaw * 180) / Math.PI)}°  pitch ${Math.round((v.pitch * 180) / Math.PI)}°`,
-    `cell ${Math.floor(v.x / CELL)},${Math.floor(v.z / CELL)}  ground ${Number.isNaN(ground) ? "-" : ground.toFixed(2)} m`,
+    `building cell ${Math.floor(v.x / CELL)},${Math.floor(v.z / CELL)}  ground ${Number.isNaN(ground) ? "-" : ground.toFixed(2)} m`,
     fly.locked
       ? ""
-      : "click to look · WASD fly · Space/C up/down · Shift fast\nR resolution · G grid · F fog · L copy view link · H hide",
+      : "click to look · WASD fly · Space/C up/down · Shift fast\nR resolution · T terrain spacing · G grid · F fog · L copy view link · H hide",
   ]);
   hud.draw(now);
 }
 requestAnimationFrame(frame);
 
 // For automated screenshots and poking around in the console.
-Object.assign(window, { eightway: { scene, view, fly, terrain, map, ready: true } });
+Object.assign(window, {
+  eightway: { scene, view, fly, map, ready: true, terrain: () => terrain, setSpacing },
+});

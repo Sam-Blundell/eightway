@@ -12,3 +12,4 @@ export { applyEnvironment, type Environment, OUTDOORS } from "./render/environme
 export { LowResView, RESOLUTIONS } from "./render/lowres-view.ts";
 export { terrainGeometry, terrainMesh } from "./render/terrain-mesh.ts";
 export { pixelate, TILE, texture } from "./render/textures.ts";
+export { loadMap } from "./world/load-map.ts";

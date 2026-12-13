@@ -10,6 +10,12 @@ export const HEIGHT_STEP = 0.25; // pieces snap to this vertical step
  * 1 m was chosen after comparing 2, 1 and 0.5 m in the terrain gallery.
  */
 export const TERRAIN_SPACING = 1;
+/**
+ * Terrain heights are stored as whole numbers of this step: 16-bit integers give
+ * about ±512 m. A power of two, so every stored height is exact as a float and the
+ * client and server always agree on the ground.
+ */
+export const HEIGHT_UNIT = 1 / 64;
 
 /** The player's body. */
 export const PLAYER_HEIGHT = 1.8;

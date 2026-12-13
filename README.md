@@ -16,7 +16,7 @@ Every push to `main` deploys to the dev Worker: <https://eightway-dev.samcalblun
 
 ## In the browser (checkpoint 1)
 
-Fly around the test terrain. Click to capture the mouse.
+Fly around a map: the terrain gallery by default, or `?map=<name>` for any map in `apps/web/public/maps`. Click to capture the mouse.
 
 | Key        | Does                                         |
 | ---------- | -------------------------------------------- |
@@ -26,11 +26,16 @@ Fly around the test terrain. Click to capture the mouse.
 | Arrow keys | look, without the mouse                      |
 | R          | switch resolution: 320×180-ish / 480×270-ish |
 | G          | show the 2 m cell grid                       |
+| Y          | one fixed diagonal for every terrain cell    |
 | F          | fog on / off                                 |
 | L          | copy a link to the current view              |
 | H          | hide the info overlay                        |
 
 The overlay shows the build's commit, so you can tell which version you're looking at.
+
+## Maps
+
+A map is one `.ewmap` file in `apps/web/public/maps`: terrain heights every 1 m, stored as whole 1/64 m steps in compressed 32 m chunks, with a small JSON header (name, description, spawn). Each terrain cell is two triangles; which diagonal it's split along is worked out from the heights around it, so ridges and banks in any direction stay clean. `bun run map help` lists the map tool's commands.
 
 ## Dev tools
 

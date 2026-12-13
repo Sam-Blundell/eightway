@@ -1,6 +1,7 @@
-// A terrain gallery: labelled exhibits showing what heightmap terrain on a 2 m grid
-// can do, and where it breaks down. A dev map, not part of the game.
-import { Terrain } from "@eightway/engine-shared";
+// A terrain gallery: labelled exhibits showing what heightmap terrain with corners every
+// 1 m can do, and where it breaks down. A dev map, not part of the game; the map file
+// is made from this with `bun run map generate gallery`.
+import { newMap, type WorldMap } from "@eightway/engine-shared";
 
 export interface Exhibit {
   x: number; // centre, metres
@@ -47,7 +48,7 @@ export const EXHIBITS: Exhibit[] = [
     x: col(0),
     z: col(0),
     title: "Cliff and ramp",
-    body: "An 8 m plateau. Its edges rise across one 2 m cell (76°): the steepest the grid can make, so every cliff leans. The ramp on the south side is 22°.",
+    body: "An 8 m plateau. Its edges rise across one 1 m cell (83°): the steepest terrain can make, so every cliff leans a little. The ramp on the south side is 22°.",
     labelY: 12,
     height(lx, lz) {
       const plateau = Math.max(Math.abs(lx), Math.abs(lz)) <= 10 ? 8 : 0;
@@ -59,7 +60,7 @@ export const EXHIBITS: Exhibit[] = [
     x: col(1),
     z: col(0),
     title: "Terraces",
-    body: "1.5 m steps every 4 m. Each step is a slope across one cell, not a sharp edge: crisp ledges need pieces.",
+    body: "1.5 m steps every 4 m. Each step is a slope across one 1 m cell, not a sharp edge: crisp ledges need pieces.",
     labelY: 11,
     height(lx, lz) {
       const d = Math.max(Math.abs(lx), Math.abs(lz));
@@ -70,7 +71,7 @@ export const EXHIBITS: Exhibit[] = [
     x: col(2),
     z: col(0),
     title: "Crater",
-    body: "A rim and a bowl. Smooth shapes read well; curves come out faceted at 2 m.",
+    body: "A rim and a bowl. Smooth shapes read well; curves come out faceted, which suits the look.",
     labelY: 7,
     height(lx, lz) {
       const d = Math.hypot(lx, lz);
@@ -94,7 +95,7 @@ export const EXHIBITS: Exhibit[] = [
     x: col(1),
     z: col(1),
     title: "Rough ground",
-    body: "Random heights. Reads as rocky, broken ground; any detail finer than 2 m is lost.",
+    body: "Random heights. Reads as rocky, broken ground; any detail finer than 1 m is lost.",
     labelY: 7,
     height(lx, lz) {
       const d = Math.hypot(lx, lz);
@@ -107,7 +108,7 @@ export const EXHIBITS: Exhibit[] = [
     x: col(2),
     z: col(1),
     title: "Winding channel",
-    body: "A riverbed 3 m deep. With fixed splits (press Y) its diagonal banks stair-step along the cells; fitted splits smooth them.",
+    body: "A riverbed 3 m deep. Each cell picks its diagonal from the heights around it, so the banks follow the curve. Press Y to see the stair-steps one fixed diagonal gives.",
     labelY: 5,
     height(lx, lz) {
       if (Math.abs(lx) > 22) return 0;
@@ -121,7 +122,7 @@ export const EXHIBITS: Exhibit[] = [
     x: col(0),
     z: col(2),
     title: "Diagonal ridges",
-    body: "Left runs NW to SE, right runs NE to SW. With one fixed split direction (press Y) the right-hand crest saw-tooths; with fitted splits, each cell picks its diagonal and both crests are clean.",
+    body: "Left runs NW to SE, right runs NE to SW. Each cell picks its diagonal from the heights, so both crests are clean. Press Y to see the right-hand crest saw-tooth with one fixed diagonal.",
     labelY: 8,
     height(lx, lz) {
       return Math.max(ridgeAlong(lx + 9, lz, 1), ridgeAlong(lx - 9, lz, -1));
@@ -131,28 +132,28 @@ export const EXHIBITS: Exhibit[] = [
     x: col(1),
     z: col(2),
     title: "Small features: breaks down",
-    body: "Left: a 1 m ditch vanishes, because no corner falls inside it. Middle: a 4 m ditch shows. Right: 1 m bumps either disappear or become 4 m-wide pyramids, depending on where they sit.",
+    body: "Left: a 0.6 m ditch vanishes, because no corner falls inside it. Middle: a 4 m ditch shows. Right: 0.6 m bumps either disappear or become 2 m-wide pyramids, depending on where they sit.",
     labelY: 5,
     height(lx, lz) {
       if (Math.abs(lz) > 18) return 0;
-      if (lx >= -9.5 && lx <= -8.5) return -1.2; // 1 m ditch between corners
+      if (lx >= -9.8 && lx <= -9.2) return -1.2; // 0.6 m ditch between corners
       if (Math.abs(lx) <= 2) return -1.5; // 4 m ditch
       const bumps = [
-        [9.3, -8],
-        [9.0, 0.7],
+        [9.5, -8.5], // between corners
+        [9.2, 0],
         [10, 8], // lands exactly on a corner
       ];
-      return bumps.some(([bx, bz]) => Math.hypot(lx - bx, lz - bz) <= 0.5) ? 1.5 : 0;
+      return bumps.some(([bx, bz]) => Math.hypot(lx - bx, lz - bz) <= 0.3) ? 1.5 : 0;
     },
   },
   {
     x: col(2),
     z: col(2),
     title: "Spike and thin wall: breaks down",
-    body: "One raised corner becomes a 4 m-wide spike. A one-corner-thick 'wall' becomes a 4 m-wide tent. Walls, posts and overhangs need pieces, not terrain.",
+    body: "One raised corner becomes a 2 m-wide spike. A one-corner-thick 'wall' becomes a 2 m-wide tent. Walls, posts and overhangs need pieces, not terrain.",
     labelY: 9,
     height(lx, lz) {
-      // Exact corner positions: these land on corners at every spacing (2, 1, 0.5 m).
+      // Exact corner positions, so these land on corners.
       if (lx === -8 && lz === 0) return 6;
       if (lz === 0 && lx >= 2 && lx <= 16) return 3;
       return 0;
@@ -179,16 +180,12 @@ export function galleryHeight(x: number, z: number): number {
   return h;
 }
 
-/**
- * The gallery at a given terrain spacing in metres (2, 1 or 0.5): same shapes, sampled
- * finer. With fitSplits, each cell's diagonal is chosen to follow the shapes.
- */
-export function galleryTerrain(spacing = 1, fitSplits = true): Terrain {
-  const n = Math.round(SIZE_M / spacing);
-  const t = new Terrain(n, n, 0, spacing);
-  t.shape(galleryHeight);
-  if (fitSplits) t.fitSplits(galleryHeight);
-  return t;
+export function galleryMap(): WorldMap {
+  const m = newMap("gallery", SIZE_M, SIZE_M);
+  m.info.description = "Terrain exhibits: what heightmap terrain can do, and where it breaks down.";
+  m.info.spawn = { x: col(1), z: SIZE_M - 4, yaw: 0 };
+  m.terrain.shape(galleryHeight);
+  return m;
 }
 
 export const GALLERY_START = { x: col(1), y: 16, z: SIZE_M + 8, yaw: 0, pitch: -0.25 };

@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 
-import { Split, Terrain } from "./terrain.ts";
+import { HEIGHT_UNIT } from "../units.ts";
+import { Split, SplitMode, Terrain } from "./terrain.ts";
 
 // Most tests use 2 m spacing so the numbers stay readable.
 const CELL = 2;
@@ -35,7 +36,7 @@ describe("Terrain", () => {
     expect(t.heightAt(CELL / 2, (CELL * 3) / 4)).toBeCloseTo(1, 6);
   });
 
-  it("splits each cell along the (x0,z0)-(x1,z1) diagonal", () => {
+  it("splits a cell along the (x0,z0)-(x1,z1) diagonal when its ends are level", () => {
     const t = T(1, 1);
     // Only the north-east corner is raised. Along the split diagonal it contributes
     // half its height; off the diagonal the two triangles disagree, which pins the split.
@@ -74,7 +75,7 @@ describe("Terrain", () => {
     expect(t.sizeX).toBe(4);
     t.setCorner(2, 2, 1); // the corner at (1 m, 1 m)
     expect(t.heightAt(1, 1)).toBe(1);
-    expect(t.heightAt(1.25, 1.25)).toBeCloseTo(0.5, 6); // halfway down the split diagonal
+    expect(t.heightAt(1.25, 1)).toBeCloseTo(0.5, 6); // half a terrain cell along an edge
     t.shape((x, z) => x + z);
     expect(t.corner(8, 8)).toBe(8);
   });
@@ -93,14 +94,31 @@ describe("Terrain", () => {
     expect(t.heightAt(CELL * 0.75, CELL * 0.75)).toBeCloseTo(1, 6); // south-east triangle
   });
 
-  it("fits splits so a NE-SW ridge keeps its crest", () => {
-    // A ridge along x + z = 6 (NE to SW), 4 m high and 3 m wide on each side.
+  it("stores heights in whole height units", () => {
+    const t = T(1, 1);
+    t.setCorner(0, 0, 0.3);
+    expect(t.corner(0, 0)).toBe(Math.round(0.3 / HEIGHT_UNIT) * HEIGHT_UNIT);
+    t.setCorner(0, 0, 1e6); // clamped to what 16 bits hold
+    expect(t.corner(0, 0)).toBeCloseTo(512, 1);
+  });
+
+  it("splits a NE-SW ridge along its crest from the heights alone", () => {
     const ridge = (x: number, z: number) => 4 * Math.max(0, 1 - Math.abs(x + z - 6) / Math.SQRT2 / 3);
     const t = new Terrain(6, 6, 0, 1);
-    t.shape((x, z) => ridge(x, z));
-    t.fitSplits(ridge);
-    // Cells the crest passes through split along it, so the crest line is exact.
+    t.shape(ridge);
+    // The cells the crest passes through split along it, so the crest line is exact.
+    for (let cx = 0; cx < 6; cx++) expect(t.split(cx, 5 - cx)).toBe(Split.NeSw);
     for (let k = 0.5; k < 6; k += 0.5) expect(t.heightAt(k, 6 - k)).toBeCloseTo(4, 6);
-    expect(t.split(2, 3)).toBe(Split.NeSw);
+  });
+
+  it("keeps splits up to date as corners change", () => {
+    const t = T(3, 3);
+    expect(t.split(1, 1)).toBe(Split.NwSe);
+    for (let i = 0; i <= 3; i++) t.setCorner(3 - i, i, 3); // a ridge from NE to SW
+    expect(t.split(1, 1)).toBe(Split.NeSw);
+    t.setSplitMode(1, 1, SplitMode.NwSe);
+    expect(t.split(1, 1)).toBe(Split.NwSe);
+    t.setSplitMode(1, 1, SplitMode.Auto);
+    expect(t.split(1, 1)).toBe(Split.NeSw);
   });
 });

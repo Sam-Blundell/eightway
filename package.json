@@ -14,7 +14,8 @@
     "typecheck": "tsc -p packages/engine-shared && tsc -p packages/engine-client && tsc -p packages/engine-server && tsc -p packages/game && tsc -p apps/web && tsc -p apps/web/tsconfig.worker.json && tsc -p scripts",
     "check": "biome check .",
     "shot": "bun scripts/shot.ts",
-    "ci": "bun install --frozen-lockfile && bun run check && bun run typecheck && bun run test && cd apps/web && bunx cf build --mode dev"
+    "ci": "bun install --frozen-lockfile && bun run check && bun run typecheck && bun run test && cd apps/web && bunx cf build --mode dev",
+    "map": "bun scripts/map.ts"
   },
   "devDependencies": {
     "@biomejs/biome": "^2.6.11",

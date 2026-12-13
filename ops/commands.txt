@@ -1,0 +1,2 @@
+# One cf command per line. Lines starting with # are ignored.
+cf auth whoami

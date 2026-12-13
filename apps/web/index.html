@@ -2,11 +2,11 @@
 <html lang="en">
   <head>
     <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover" />
     <title>eightway</title>
     <style>
-      html, body { margin: 0; height: 100%; background: #000; color: #f2ead8; font: 14px ui-monospace, Menlo, monospace; }
-      canvas#game { width: 100vw; height: 100vh; display: block; image-rendering: pixelated; }
+      html, body { margin: 0; height: 100%; overflow: hidden; overscroll-behavior: none; -webkit-user-select: none; user-select: none; background: #000; color: #f2ead8; font: 14px ui-monospace, Menlo, monospace; }
+      canvas#game { width: 100vw; height: 100dvh; display: block; image-rendering: pixelated; touch-action: none; }
     </style>
   </head>
   <body>

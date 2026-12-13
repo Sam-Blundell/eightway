@@ -18,6 +18,13 @@ export class Keys {
     return this.held.has(code);
   }
 
+  /** Hold or release a key from somewhere other than the keyboard, e.g. a touch button. */
+  setHeld(code: string, on: boolean) {
+    if (on && !this.held.has(code)) this.pressed.add(code);
+    if (on) this.held.add(code);
+    else this.held.delete(code);
+  }
+
   /** True once per press. */
   took(code: string) {
     return this.pressed.delete(code);

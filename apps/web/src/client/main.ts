@@ -16,6 +16,7 @@ import {
   RESOLUTIONS,
   readView,
   ScreenLabels,
+  TouchControls,
   terrainMesh,
   type View,
   viewLink,
@@ -82,7 +83,11 @@ function start(map: WorldMap) {
       : { x: spawn.x, y: (terrain.heightAt(spawn.x, spawn.z) || 0) + 6, z: spawn.z, yaw: spawn.yaw ?? 0, pitch: -0.15 };
   const start = readView(location.search, fallback);
   const look = new Look(canvas, keys, start.yaw, start.pitch);
-  const fly = new FlyCamera(view.camera, look, keys, start);
+  const touch = new TouchControls(canvas, look, keys, [
+    { label: "jump", key: "Space" },
+    { label: "walk/fly", key: "KeyV" },
+  ]);
+  const fly = new FlyCamera(view.camera, look, keys, start, touch.stick);
   const world = { terrain };
   let walker: Walker | null = null;
   if (params.get("walk") === "1") {
@@ -96,7 +101,7 @@ function start(map: WorldMap) {
     const inside = terrain.contains(x, z);
     const px = inside ? Math.min(Math.max(x, PLAYER_RADIUS), terrain.sizeX - PLAYER_RADIUS) : spawn.x;
     const pz = inside ? Math.min(Math.max(z, PLAYER_RADIUS), terrain.sizeZ - PLAYER_RADIUS) : spawn.z;
-    walker = new Walker(view.camera, look, keys, world, playerOnGround(world, px, pz, look.yaw));
+    walker = new Walker(view.camera, look, keys, world, playerOnGround(world, px, pz, look.yaw), touch.stick);
   }
 
   /** Where the camera is and where it's looking. */
@@ -128,7 +133,7 @@ function start(map: WorldMap) {
     if (keys.took("KeyR")) {
       resIndex = (resIndex + 1) % RESOLUTIONS.length;
       view.resolution = RESOLUTIONS[resIndex];
-      hud.flash(`resolution ${view.width} x ${view.resolution}`);
+      hud.flash(`resolution ${view.width} x ${view.height}`);
     }
     if (keys.took("KeyG")) {
       grid.visible = !grid.visible;
@@ -190,8 +195,18 @@ function start(map: WorldMap) {
     const ground = terrain.heightAt(v.x, v.z);
     const p = walker?.state;
     const s = view.stats();
+    // Phones get a shorter overlay: the screen is small and the thumbs are busy.
+    if (touch.active) {
+      hud.set([
+        `eightway ${build} · ${mapName} · ${walker ? "walking" : "flying"} · ${Math.round(perf.fps)} fps`,
+        `x ${v.x.toFixed(0)} z ${v.z.toFixed(0)} · ground ${Number.isNaN(ground) ? "-" : ground.toFixed(1)} m`,
+        "left thumb: move · drag on the right: look",
+      ]);
+      hud.draw(now);
+      return;
+    }
     hud.set([
-      `eightway ${build} · ${mapName} ${terrain.sizeX}x${terrain.sizeZ} m · ${walker ? "walking" : "flying"} · ${fixedSplits ? "fixed" : "map's own"} splits · ${view.width}x${view.resolution}`,
+      `eightway ${build} · ${mapName} ${terrain.sizeX}x${terrain.sizeZ} m · ${walker ? "walking" : "flying"} · ${fixedSplits ? "fixed" : "map's own"} splits · ${view.width}x${view.height}`,
       `${Math.round(perf.fps)} fps · cpu ${perf.cpuMs.toFixed(1)} ms · ${s.calls} draws · ${s.triangles.toLocaleString()} tris · ${s.geometries} geo · ${s.textures} tex`,
       `x ${v.x.toFixed(1)}  y ${v.y.toFixed(1)}  z ${v.z.toFixed(1)}  yaw ${Math.round((v.yaw * 180) / Math.PI)}°  pitch ${Math.round((v.pitch * 180) / Math.PI)}°`,
       `building cell ${Math.floor(v.x / CELL)},${Math.floor(v.z / CELL)}  ground ${Number.isNaN(ground) ? "-" : ground.toFixed(2)} m${p ? `  ${p.grounded ? "on the ground" : "in the air"}, eye ${EYE_HEIGHT} m` : ""}`,
@@ -204,5 +219,5 @@ function start(map: WorldMap) {
   requestAnimationFrame(frame);
 
   // For automated screenshots and poking around in the console.
-  Object.assign(window, { eightway: { scene, view, fly, walker: () => walker, map, ready: true } });
+  Object.assign(window, { eightway: { scene, view, fly, walker: () => walker, touch, map, ready: true } });
 }

@@ -17,15 +17,21 @@ export class Look {
   ) {
     this.yaw = yaw;
     this.pitch = pitch;
-    canvas.addEventListener("click", () => {
-      if (document.pointerLockElement !== canvas) canvas.requestPointerLock?.();
+    canvas.addEventListener("pointerdown", (e) => {
+      // Touch screens look by dragging (see touch.ts); only a mouse is captured.
+      if (e.pointerType === "mouse" && document.pointerLockElement !== canvas) canvas.requestPointerLock?.();
     });
     window.addEventListener("mousemove", (e) => {
       if (!this.locked) return;
-      this.yaw -= e.movementX * this.sensitivity;
-      this.pitch -= e.movementY * this.sensitivity;
-      this.clampPitch();
+      this.turn(-e.movementX * this.sensitivity, -e.movementY * this.sensitivity);
     });
+  }
+
+  /** Turn by some radians: positive yaw turns left, positive pitch looks up. */
+  turn(yaw: number, pitch: number) {
+    this.yaw += yaw;
+    this.pitch += pitch;
+    this.clampPitch();
   }
 
   get locked() {

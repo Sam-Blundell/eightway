@@ -10,6 +10,7 @@ export { readView, viewLink } from "./dev/view-link.ts";
 // Input and the player.
 export { Keys } from "./input/keys.ts";
 export { Look } from "./input/look.ts";
+export { type Stick, type TouchButton, TouchControls } from "./input/touch.ts";
 export { Walker } from "./player/walker.ts";
 export { applyEnvironment, type Environment, OUTDOORS } from "./render/environment.ts";
 export { LowResView, RESOLUTIONS } from "./render/lowres-view.ts";

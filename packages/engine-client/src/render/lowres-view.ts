@@ -9,7 +9,11 @@ export class LowResView {
   readonly camera: THREE.PerspectiveCamera;
   private lines: number = RESOLUTIONS[0];
 
-  constructor(canvas: HTMLCanvasElement, fov = 68) {
+  /** Field of view across the screen's shorter side, in degrees. */
+  constructor(
+    canvas: HTMLCanvasElement,
+    private fov = 68,
+  ) {
     this.renderer = new THREE.WebGLRenderer({ canvas, antialias: false, powerPreference: "high-performance" });
     this.renderer.setPixelRatio(1);
     this.camera = new THREE.PerspectiveCamera(fov, 16 / 9, 0.05, 250);
@@ -18,7 +22,7 @@ export class LowResView {
     this.resize();
   }
 
-  /** Vertical resolution in pixels. Width follows the window's aspect ratio. */
+  /** Resolution across the shorter side, in pixels: vertical on a wide screen, horizontal on a phone held upright. */
   get resolution() {
     return this.lines;
   }
@@ -27,14 +31,28 @@ export class LowResView {
     this.resize();
   }
   get width() {
-    return Math.round(this.lines * this.camera.aspect);
+    return this.size().w;
+  }
+  get height() {
+    return this.size().h;
+  }
+
+  private size() {
+    const aspect = this.camera.aspect;
+    return aspect >= 1
+      ? { w: Math.round(this.lines * aspect), h: this.lines }
+      : { w: this.lines, h: Math.round(this.lines / aspect) };
   }
 
   resize() {
     const aspect = window.innerWidth / Math.max(1, window.innerHeight);
     this.camera.aspect = aspect;
+    // Upright, the field of view applies across the width, so the view isn't a keyhole.
+    const half = (this.fov * Math.PI) / 360;
+    this.camera.fov = aspect >= 1 ? this.fov : (Math.atan(Math.tan(half) / aspect) * 360) / Math.PI;
     this.camera.updateProjectionMatrix();
-    this.renderer.setSize(Math.round(this.lines * aspect), this.lines, false);
+    const { w, h } = this.size();
+    this.renderer.setSize(w, h, false);
   }
 
   render(scene: THREE.Scene) {

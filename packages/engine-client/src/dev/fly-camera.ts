@@ -3,6 +3,7 @@
 import type * as THREE from "three";
 import type { Keys } from "../input/keys.ts";
 import type { Look } from "../input/look.ts";
+import type { Stick } from "../input/touch.ts";
 
 export interface View {
   x: number;
@@ -23,6 +24,7 @@ export class FlyCamera {
     private look: Look,
     private keys: Keys,
     start: { x: number; y: number; z: number },
+    private stick: Stick = { x: 0, y: 0 },
   ) {
     this.x = start.x;
     this.y = start.y;
@@ -37,8 +39,8 @@ export class FlyCamera {
   update(dt: number) {
     const k = this.keys;
     const { yaw, pitch } = this.look;
-    const fwd = (k.down("KeyW") ? 1 : 0) - (k.down("KeyS") ? 1 : 0);
-    const side = (k.down("KeyD") ? 1 : 0) - (k.down("KeyA") ? 1 : 0);
+    const fwd = Math.max(-1, Math.min(1, (k.down("KeyW") ? 1 : 0) - (k.down("KeyS") ? 1 : 0) + this.stick.y));
+    const side = Math.max(-1, Math.min(1, (k.down("KeyD") ? 1 : 0) - (k.down("KeyA") ? 1 : 0) + this.stick.x));
     const up = (k.down("Space") ? 1 : 0) - (k.down("KeyC") ? 1 : 0);
     const s = this.speed * (k.down("ShiftLeft") || k.down("ShiftRight") ? 3 : 1) * dt;
     // Forward follows where you look, including up and down.

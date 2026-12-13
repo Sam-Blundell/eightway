@@ -5,6 +5,7 @@ import { EYE_HEIGHT, type Input, type MoveWorld, type PlayerState, SIM_DT, step 
 import type * as THREE from "three";
 import type { Keys } from "../input/keys.ts";
 import type { Look } from "../input/look.ts";
+import type { Stick } from "../input/touch.ts";
 
 export class Walker {
   state: PlayerState;
@@ -18,6 +19,7 @@ export class Walker {
     private keys: Keys,
     private world: MoveWorld,
     start: PlayerState,
+    private stick: Stick = { x: 0, y: 0 },
   ) {
     this.state = { ...start };
     this.prev = { ...start };
@@ -29,8 +31,8 @@ export class Walker {
     const k = this.keys;
     return {
       seq: ++this.seq,
-      mx: (k.down("KeyD") ? 1 : 0) - (k.down("KeyA") ? 1 : 0),
-      mz: (k.down("KeyW") ? 1 : 0) - (k.down("KeyS") ? 1 : 0),
+      mx: clamp((k.down("KeyD") ? 1 : 0) - (k.down("KeyA") ? 1 : 0) + this.stick.x),
+      mz: clamp((k.down("KeyW") ? 1 : 0) - (k.down("KeyS") ? 1 : 0) + this.stick.y),
       yaw: this.look.yaw,
       // A tap shorter than a tick still counts.
       jump: k.took("Space") || k.down("Space"),
@@ -55,3 +57,5 @@ export class Walker {
     this.camera.rotation.set(this.look.pitch, this.look.yaw, 0);
   }
 }
+
+const clamp = (v: number) => Math.max(-1, Math.min(1, v));

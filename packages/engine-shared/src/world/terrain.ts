@@ -179,6 +179,32 @@ export class Terrain {
     return h11 + (h01 - h11) * (1 - u) + (h10 - h11) * (1 - v);
   }
 
+  /**
+   * How the ground slopes at a world position: metres of rise per metre east (x) and
+   * south (z), for the triangle under the point. Zero outside the terrain.
+   */
+  slopeAt(x: number, z: number): { x: number; z: number } {
+    if (!this.contains(x, z)) return { x: 0, z: 0 };
+    const fx = x / this.spacing;
+    const fz = z / this.spacing;
+    const cx = Math.min(Math.floor(fx), this.width - 1);
+    const cz = Math.min(Math.floor(fz), this.depth - 1);
+    const u = fx - cx;
+    const v = fz - cz;
+    const h00 = this.corner(cx, cz);
+    const h10 = this.corner(cx + 1, cz);
+    const h01 = this.corner(cx, cz + 1);
+    const h11 = this.corner(cx + 1, cz + 1);
+    const s = this.spacing;
+    // The same triangles as heightAt().
+    if (this.split(cx, cz) === Split.NwSe) {
+      if (u >= v) return { x: (h10 - h00) / s, z: (h11 - h10) / s };
+      return { x: (h11 - h01) / s, z: (h01 - h00) / s };
+    }
+    if (u + v <= 1) return { x: (h10 - h00) / s, z: (h01 - h00) / s };
+    return { x: (h11 - h01) / s, z: (h11 - h10) / s };
+  }
+
   /** Reshape every corner: f gets the corner's position in metres and its current height. */
   shape(f: (x: number, z: number, h: number) => number) {
     for (let iz = 0; iz <= this.depth; iz++) {

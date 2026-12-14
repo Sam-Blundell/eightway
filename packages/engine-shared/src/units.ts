@@ -31,6 +31,7 @@ export const WALK_SPEED = 3.6; // m/s
 export const RUN_SPEED = 6.0;
 export const GRAVITY = 18; // m/s², a little stronger than real for snappy jumps
 export const JUMP_SPEED = 6.4; // about 1.1 m high
+export const SLIDE_SPEED = 4; // m/s down ground too steep to stand on
 
 /** The simulation runs in fixed ticks, the same on client and server. */
 export const SIM_HZ = 30;

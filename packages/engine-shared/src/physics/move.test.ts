@@ -84,6 +84,34 @@ describe("movement", () => {
     expect(s.grounded).toBe(true);
   });
 
+  it("can't climb a cliff by running and jumping at it", () => {
+    const w = world((x) => Math.max(0, x - 25) * 3); // about 72 degrees from x = 25
+    const s = playerOnGround(w, 20, 20);
+    let top = 0;
+    for (let t = 0; t < 10 / SIM_DT; t++) {
+      step(w, s, input(1, EAST, { run: true, jump: true }), SIM_DT);
+      top = Math.max(top, s.y);
+    }
+    expect(top).toBeLessThan(1.5); // no higher than one jump
+    expect(s.x).toBeLessThan(26);
+  });
+
+  it("slides down ground too steep to stand on", () => {
+    const w = world((x) => Math.max(0, x - 20) * 3);
+    const s = playerOnGround(w, 24, 20); // 12 m up the slope
+    let top = s.y;
+    // Trying to jump all the way down: no jump is possible until the flat.
+    for (let t = 0; t < 3 / SIM_DT && s.x > 20; t++) {
+      step(w, s, input(0, 0, { jump: true }), SIM_DT);
+      top = Math.max(top, s.y);
+    }
+    expect(top).toBeCloseTo(12, 0);
+    for (let t = 0; t < 1 / SIM_DT; t++) step(w, s, input(0), SIM_DT);
+    expect(s.y).toBe(0);
+    expect(s.x).toBeLessThanOrEqual(20.01);
+    expect(s.grounded).toBe(true);
+  });
+
   it("stays on the map", () => {
     const w = world();
     const s = run(w, playerOnGround(w, 2, 2), input(1), 2);

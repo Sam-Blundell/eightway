@@ -121,4 +121,13 @@ describe("Terrain", () => {
     t.setSplitMode(1, 1, SplitMode.Auto);
     expect(t.split(1, 1)).toBe(Split.NeSw);
   });
+
+  it("gives the slope of the triangle under a point", () => {
+    const t = T(4, 4);
+    t.shape((x, z) => x * 0.5 - z * 0.25);
+    const g = t.slopeAt(3.3, 2.7);
+    expect(g.x).toBeCloseTo(0.5, 6);
+    expect(g.z).toBeCloseTo(-0.25, 6);
+    expect(t.slopeAt(-1, 0)).toEqual({ x: 0, z: 0 });
+  });
 });

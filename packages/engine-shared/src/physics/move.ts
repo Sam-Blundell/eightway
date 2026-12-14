@@ -6,6 +6,7 @@ import {
   JUMP_SPEED,
   PLAYER_RADIUS,
   RUN_SPEED,
+  SLIDE_SPEED,
   STEP_DOWN,
   STEP_UP,
   WALK_SPEED,
@@ -123,7 +124,7 @@ export function step(world: MoveWorld, s: PlayerState, input: Input, dt: number)
   const moved = Math.hypot(s.x - startX, s.z - startZ);
   const ground = t.heightAt(s.x, s.z);
   const wasGrounded = s.grounded;
-  if (wasGrounded && input.jump) {
+  if (wasGrounded && input.jump && !tooSteep(t, s.x, s.z)) {
     s.vy = JUMP_SPEED;
     s.grounded = false;
   }
@@ -143,5 +144,21 @@ export function step(world: MoveWorld, s: PlayerState, input: Input, dt: number)
     s.y = next;
     s.grounded = false;
   }
+
+  // Ground steeper than you could walk up can't be stood on: you slide down it and can't
+  // jump off it. Without this, jumping at a slope lands you partway up, ready to jump again.
+  if (s.grounded && tooSteep(t, s.x, s.z)) {
+    const g = t.slopeAt(s.x, s.z);
+    const d = (SLIDE_SPEED * dt) / Math.hypot(g.x, g.z);
+    s.grounded = false;
+    s.x = Math.min(Math.max(s.x - g.x * d, PLAYER_RADIUS), t.sizeX - PLAYER_RADIUS);
+    s.z = Math.min(Math.max(s.z - g.z * d, PLAYER_RADIUS), t.sizeZ - PLAYER_RADIUS);
+    s.y = Math.min(s.y, t.heightAt(s.x, s.z));
+  }
   return s;
+}
+
+function tooSteep(t: Terrain, x: number, z: number) {
+  const g = t.slopeAt(x, z);
+  return Math.hypot(g.x, g.z) > WALKABLE_SLOPE;
 }

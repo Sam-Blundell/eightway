@@ -12,6 +12,7 @@ export { Keys } from "./input/keys.ts";
 export { Look } from "./input/look.ts";
 export { type Stick, type TouchButton, TouchControls } from "./input/touch.ts";
 export { Walker } from "./player/walker.ts";
+export { boundaryWall, boundaryWallGeometry } from "./render/boundary-wall.ts";
 export { applyEnvironment, type Environment, OUTDOORS } from "./render/environment.ts";
 export { LowResView, RESOLUTIONS } from "./render/lowres-view.ts";
 export { terrainGeometry, terrainMesh } from "./render/terrain-mesh.ts";

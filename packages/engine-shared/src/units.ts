@@ -37,6 +37,10 @@ export const SLIDE_SPEED = 4; // m/s down ground too steep to stand on
 export const SIM_HZ = 30;
 export const SIM_DT = 1 / SIM_HZ;
 
+/** The wall round the edge of every map: how far it stands above the ground there, and how thick it is. */
+export const BOUNDARY_WALL_HEIGHT = 4;
+export const BOUNDARY_WALL_THICKNESS = 1;
+
 /** How the world is drawn. */
 export const TEXELS_PER_METRE = 32;
 

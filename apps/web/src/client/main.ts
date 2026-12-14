@@ -4,6 +4,7 @@
 // Y switches every cell to one fixed diagonal and back, to compare with automatic splits.
 import {
   applyEnvironment,
+  boundaryWall,
   FlyCamera,
   gridOverlay,
   Hud,
@@ -47,7 +48,7 @@ function start(map: WorldMap) {
   let mesh = terrainMesh(terrain);
   const grid = gridOverlay(terrain);
   grid.visible = params.get("grid") === "1";
-  scene.add(mesh, grid);
+  scene.add(mesh, grid, boundaryWall(terrain));
   const labels = new ScreenLabels(
     mapName === "gallery"
       ? EXHIBITS.map((e) => ({

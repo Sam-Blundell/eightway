@@ -30,7 +30,38 @@ function speckle(g: CanvasRenderingContext2D, rnd: () => number, base: [number, 
   }
 }
 
+/** Staggered blocks with mortar between: stone walls, paving. */
+function blocks(
+  g: CanvasRenderingContext2D,
+  rnd: () => number,
+  bw: number,
+  bh: number,
+  base: [number, number, number],
+  mortar: string,
+  vary = 22,
+) {
+  g.fillStyle = mortar;
+  g.fillRect(0, 0, PX, PX);
+  for (let row = 0; row * bh < PX; row++) {
+    const off = row % 2 ? bw / 2 : 0;
+    for (let col = -1; col * bw < PX; col++) {
+      const x = col * bw + off;
+      const v = (rnd() - 0.5) * vary;
+      for (let yy = 1; yy < bh; yy++) {
+        for (let xx = 1; xx < bw; xx++) {
+          const n = (rnd() - 0.5) * 10 + v;
+          g.fillStyle = rgb(base[0] + n, base[1] + n, base[2] + n);
+          g.fillRect((x + xx + PX) % PX, row * bh + yy, 1, 1);
+        }
+      }
+    }
+  }
+}
+
 const painters: Record<string, Painter> = {
+  stone(g, r) {
+    blocks(g, r, 16, 8, [128, 122, 112], "#56504a", 34);
+  },
   grass(g, r) {
     speckle(g, r, [74, 112, 46], 26);
     for (let i = 0; i < 90; i++) {

@@ -237,6 +237,17 @@ function parsePoints(name: string, key: string, v: unknown): [number, number][] 
   return points as [number, number][];
 }
 
+/** An edit as the line you'd type to make it, keys in a fixed order: the map tool's syntax. */
+export function formatEdit(e: Edit): string {
+  const rec = e as unknown as Record<string, unknown>;
+  const value = (v: unknown) =>
+    Array.isArray(v) ? v.map((x) => (Array.isArray(x) ? x.join(",") : String(x))).join("/") : String(v);
+  const pairs = EDITS[e.op].params
+    .filter((p) => rec[p.name] !== undefined)
+    .map((p) => `${p.name}=${value(rec[p.name])}`);
+  return [e.op, ...pairs].join(" ");
+}
+
 /** Enough to put back what an edit changed: the corners and split modes it touched. */
 export interface EditRecord {
   /** Corners [ix0, ix1] x [iz0, iz1], inclusive. Empty when ix1 < ix0. */

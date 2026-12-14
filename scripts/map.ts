@@ -1,6 +1,5 @@
 // The map tool. Run `bun run map help` for commands.
 import {
-  appendFileSync,
   copyFileSync,
   existsSync,
   mkdirSync,
@@ -13,12 +12,11 @@ import {
 import { basename, dirname, join, resolve } from "node:path";
 import {
   applyEdit,
-  decodeMap,
   EDITS,
   type Edit,
   EditError,
   type EditName,
-  encodeMap,
+  formatEdit,
   HEIGHT_UNIT,
   heightToUnits,
   newMap,
@@ -33,12 +31,19 @@ import { spawnSync } from "bun";
 import { decode as decodePng, encode as encodePng } from "fast-png";
 import { GENERATORS } from "../apps/web/src/world/generators.ts";
 import { renderMap } from "./map-render.ts";
+import {
+  changesFile,
+  historyDir,
+  isMapName,
+  MAPS,
+  ROOT,
+  readChanges,
+  readMap,
+  saveMap,
+  snapshots,
+} from "./map-store.ts";
 
-const ROOT = resolve(import.meta.dir, "..");
-const MAPS = join(ROOT, "apps/web/public/maps");
-const HISTORY = join(ROOT, ".map-history");
 const SHOTS = join(ROOT, "shots/maps");
-const KEEP_HISTORY = 30;
 
 class UsageError extends Error {}
 
@@ -112,19 +117,19 @@ const COMMANDS: Record<string, (args: string[]) => void> = {
     const files = existsSync(MAPS) ? readdirSync(MAPS).filter((f) => f.endsWith(".ewmap")) : [];
     if (!files.length) return console.log("No maps yet. Make one with: bun run map new <name> 128x128");
     for (const f of files.sort()) {
-      const m = read(join(MAPS, f));
+      const m = readMap(join(MAPS, f));
       console.log(`${basename(f, ".ewmap").padEnd(16)} ${size(m).padEnd(14)} ${m.info.description ?? ""}`);
     }
   },
 
   info([name]) {
     const path = mapPath(name);
-    const m = read(path);
+    const m = readMap(path);
     const t = m.terrain;
     const range = t.heightRange();
     const forced = t.splitModes.reduce((n, mode) => n + (mode === SplitMode.Auto ? 0 : 1), 0);
     const sp = m.info.spawn;
-    const log = readLog(path).slice(-5);
+    const log = readChanges(path).slice(-5);
     console.log(
       [
         `${m.info.name}: ${m.info.description ?? "(no description)"}`,
@@ -154,7 +159,7 @@ const COMMANDS: Record<string, (args: string[]) => void> = {
     if (sx < 8 || sz < 8 || sx > 4096 || sz > 4096) throw new UsageError("Maps are 8 to 4096 m on each side");
     const h = number(height, "height");
     const m = newMap(basename(path, ".ewmap"), sx, sz, h);
-    save(path, m, `new ${sx}x${sz} ${h}`, { fresh: true }); // a replaced map can still be undone
+    saveMap(path, m, `new ${sx}x${sz} ${h}`, { fresh: true }); // a replaced map can still be undone
     console.log(`Made ${rel(path)}: ${size(m)}, flat at ${h} m.`);
   },
 
@@ -165,7 +170,7 @@ const COMMANDS: Record<string, (args: string[]) => void> = {
       const make = GENERATORS[n];
       if (!make) throw new UsageError(`No generator called "${n}". There are: ${Object.keys(GENERATORS).join(", ")}`);
       const path = mapPath(n, false);
-      save(path, make(), `generate ${n} (made by code in apps/web/src/world)`, { fresh: true });
+      saveMap(path, make(), `generate ${n} (made by code in apps/web/src/world)`, { fresh: true });
       console.log(`Wrote ${rel(path)}`);
     }
   },
@@ -174,11 +179,11 @@ const COMMANDS: Record<string, (args: string[]) => void> = {
     const path = mapPath(name);
     if (!op)
       throw new UsageError("Which edit? e.g. edit <map> raise x=40 z=60 radius=10 amount=4. See: bun run map help");
-    const m = read(path);
+    const m = readMap(path);
     const e = toEdit([op, ...pairs]);
     const report = apply(m, e);
     if (!report) return console.log(`Nothing changed. ${nothingHint(m, e)}`);
-    save(path, m, formatEdit(e));
+    saveMap(path, m, formatEdit(e));
     console.log(report);
   },
 
@@ -186,7 +191,7 @@ const COMMANDS: Record<string, (args: string[]) => void> = {
     const path = mapPath(name);
     if (!file) throw new UsageError("Give a file of edits, or - to read them from stdin");
     const text = file === "-" ? readFileSync(0, "utf8") : readFileSync(resolve(file), "utf8");
-    const m = read(path);
+    const m = readMap(path);
     const lines: string[] = [];
     let changed = 0;
     text.split("\n").forEach((raw, n) => {
@@ -205,21 +210,21 @@ const COMMANDS: Record<string, (args: string[]) => void> = {
       }
     });
     if (!changed) return console.log(`${lines.length} edits, nothing changed.`);
-    save(path, m, lines);
+    saveMap(path, m, lines);
     const r = m.terrain.heightRange();
     console.log(`${lines.length} edits (${changed} changed the ground). Heights now ${fmt(r.min)} to ${fmt(r.max)} m.`);
   },
 
   undo([name]) {
     const path = mapPath(name);
-    const dir = join(HISTORY, basename(path, ".ewmap"));
+    const dir = historyDir(path);
     const last = snapshots(dir).pop();
     if (last === undefined) {
       throw new UsageError("Nothing to undo on this machine. To go back further, use git: git checkout -- <file>");
     }
-    const undone = readLog(path).slice(readLog(join(dir, `${last}.log`)).length);
+    const undone = readChanges(path).slice(readChanges(join(dir, `${last}.log`)).length);
     copyFileSync(join(dir, `${last}.ewmap`), path);
-    copyFileSync(join(dir, `${last}.log`), logPath(path));
+    copyFileSync(join(dir, `${last}.log`), changesFile(path));
     rmSync(join(dir, `${last}.ewmap`));
     rmSync(join(dir, `${last}.log`));
     console.log(`Undid:\n${undone.map((l) => `  ${l}`).join("\n") || "  (a change with no log line)"}`);
@@ -227,7 +232,7 @@ const COMMANDS: Record<string, (args: string[]) => void> = {
 
   set([name, ...pairs]) {
     const path = mapPath(name);
-    const m = read(path);
+    const m = readMap(path);
     if (!pairs.length) throw new UsageError('Set what? description="..." or spawn=x,z[,yaw]');
     for (const pair of pairs) {
       const [key, value] = splitPair(pair);
@@ -240,13 +245,13 @@ const COMMANDS: Record<string, (args: string[]) => void> = {
         m.info.spawn = { x: sx, z: sz, yaw: (number(yaw, "spawn yaw") * Math.PI) / 180 };
       } else throw new UsageError(`Can't set "${key}". You can set description and spawn.`);
     }
-    save(path, m, `set ${pairs.map(quotePair).join(" ")}`);
+    saveMap(path, m, `set ${pairs.map(quotePair).join(" ")}`);
     console.log(`Set ${pairs.map((p) => splitPair(p)[0]).join(", ")}.`);
   },
 
   render([name, ...rest]) {
     const path = mapPath(name);
-    const m = read(path);
+    const m = readMap(path);
     const out = resolve(flag(rest, "--out") ?? join(SHOTS, `${m.info.name}.png`));
     const scale = flag(rest, "--scale");
     const contour = flag(rest, "--contour");
@@ -281,7 +286,7 @@ const COMMANDS: Record<string, (args: string[]) => void> = {
 
   shot([name, ...rest]) {
     const path = mapPath(name);
-    const m = read(path);
+    const m = readMap(path);
     const t = m.terrain;
     const views: string[] = [];
     rest.forEach((a, i) => {
@@ -313,7 +318,7 @@ const COMMANDS: Record<string, (args: string[]) => void> = {
   },
 
   heights([name, x, z, radius = "8", step = "1"]) {
-    const m = read(mapPath(name));
+    const m = readMap(mapPath(name));
     const cx = number(x, "x");
     const cz = number(z, "z");
     const r = number(radius, "radius");
@@ -333,7 +338,7 @@ const COMMANDS: Record<string, (args: string[]) => void> = {
   },
 
   walk([name, ...points]) {
-    const m = read(mapPath(name));
+    const m = readMap(mapPath(name));
     if (points.length < 2)
       throw new UsageError("Give a start and at least one more point, e.g. walk valley 246,119 160,130");
     const [from, ...rest] = points.map((p) => {
@@ -354,7 +359,7 @@ const COMMANDS: Record<string, (args: string[]) => void> = {
   },
 
   export([name, file]) {
-    const m = read(mapPath(name));
+    const m = readMap(mapPath(name));
     if (!file?.endsWith(".png")) throw new UsageError("Give a .png file to write");
     const t = m.terrain;
     const data = new Uint16Array(t.heights.length);
@@ -375,7 +380,7 @@ const COMMANDS: Record<string, (args: string[]) => void> = {
     }
     const [lo, hi] = range ? range.split(",").map((v) => number(v, "--range")) : [0, 0];
     const exists = existsSync(path);
-    const m = exists ? read(path) : newMap(basename(path, ".ewmap"), png.width - 1, png.height - 1);
+    const m = exists ? readMap(path) : newMap(basename(path, ".ewmap"), png.width - 1, png.height - 1);
     const t: Terrain = m.terrain;
     if (png.width !== t.width + 1 || png.height !== t.depth + 1) {
       throw new UsageError(
@@ -388,7 +393,7 @@ const COMMANDS: Record<string, (args: string[]) => void> = {
       t.heights[i] = range ? heightToUnits(lo + ((hi - lo) * v) / max) : v - 32768;
     }
     t.updateSplits();
-    save(path, m, `import ${basename(file)}${range ? ` --range ${range}` : ""}`, { fresh: !exists });
+    saveMap(path, m, `import ${basename(file)}${range ? ` --range ${range}` : ""}`, { fresh: !exists });
     const r = t.heightRange();
     console.log(
       `${exists ? "Replaced the heights of" : "Made"} ${rel(path)}: heights ${fmt(r.min)} to ${fmt(r.max)} m.`,
@@ -446,16 +451,6 @@ function toEdit(parts: string[]): Edit {
   }
 }
 
-/** An edit as the line you'd type to make it, keys in a fixed order. */
-function formatEdit(e: Edit): string {
-  const spec = EDITS[e.op];
-  const rec = e as unknown as Record<string, unknown>;
-  const value = (v: unknown) =>
-    Array.isArray(v) ? v.map((x) => (Array.isArray(x) ? x.join(",") : String(x))).join("/") : String(v);
-  const pairs = spec.params.filter((p) => rec[p.name] !== undefined).map((p) => `${p.name}=${value(rec[p.name])}`);
-  return [e.op, ...pairs].join(" ");
-}
-
 function splitPair(pair: string): [string, string] {
   const i = pair.indexOf("=");
   if (i < 1) throw new UsageError(`Expected key=value, got "${pair}"`);
@@ -476,59 +471,10 @@ function mapPath(name: string | undefined, mustExist = true) {
   if (!name) throw new UsageError("Which map? Give a name, e.g. gallery. See: bun run map list");
   let path: string;
   if (name.endsWith(".ewmap")) path = resolve(name);
-  else if (/^[a-z0-9-]+$/.test(name)) path = join(MAPS, `${name}.ewmap`);
+  else if (isMapName(name)) path = join(MAPS, `${name}.ewmap`);
   else throw new UsageError(`Map names are lower-case letters, digits and dashes, got "${name}"`);
   if (mustExist && !existsSync(path)) throw new UsageError(`No map called ${name}. See: bun run map list`);
   return path;
-}
-
-const logPath = (path: string) => path.replace(/\.ewmap$/, ".changes.txt");
-
-function readLog(path: string): string[] {
-  const p = path.endsWith(".ewmap") ? logPath(path) : path;
-  return existsSync(p) ? readFileSync(p, "utf8").split("\n").filter(Boolean) : [];
-}
-
-function read(path: string): WorldMap {
-  return decodeMap(new Uint8Array(readFileSync(path)));
-}
-
-/**
- * Write a map and add what was done to its log. The version it replaces goes into
- * .map-history (not committed) for undo. `fresh` starts a new log.
- */
-function save(path: string, m: WorldMap, done: string | string[], { fresh = false } = {}) {
-  mkdirSync(dirname(path), { recursive: true });
-  if (existsSync(path)) {
-    const dir = join(HISTORY, basename(path, ".ewmap"));
-    mkdirSync(dir, { recursive: true });
-    const all = snapshots(dir);
-    const n = (all.at(-1) ?? 0) + 1;
-    copyFileSync(path, join(dir, `${n}.ewmap`));
-    writeFileSync(
-      join(dir, `${n}.log`),
-      readLog(path)
-        .map((l) => `${l}\n`)
-        .join(""),
-    );
-    for (const old of all.slice(0, Math.max(0, all.length + 1 - KEEP_HISTORY))) {
-      rmSync(join(dir, `${old}.ewmap`));
-      rmSync(join(dir, `${old}.log`), { force: true });
-    }
-  }
-  writeFileSync(path, encodeMap(m));
-  const stamp = new Date().toISOString().slice(0, 19);
-  const lines = (Array.isArray(done) ? done : [done]).map((l) => `${stamp} ${l}\n`).join("");
-  if (fresh) writeFileSync(logPath(path), lines);
-  else appendFileSync(logPath(path), lines);
-}
-
-function snapshots(dir: string): number[] {
-  if (!existsSync(dir)) return [];
-  return readdirSync(dir)
-    .filter((f) => f.endsWith(".ewmap"))
-    .map((f) => Number(basename(f, ".ewmap")))
-    .sort((a, b) => a - b);
 }
 
 function flag(args: string[], name: string) {

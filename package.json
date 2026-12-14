@@ -1,6 +1,7 @@
 {
   "name": "eightway",
   "private": true,
+  "packageManager": "bun@1.4.4",
   "type": "module",
   "workspaces": [
     "packages/*",

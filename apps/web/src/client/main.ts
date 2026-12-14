@@ -2,9 +2,11 @@
 // ?map=<name> loads public/maps/<name>.ewmap (default: gallery, the terrain exhibits).
 // ?walk=1 starts on foot (at the spawn, or at x and z if given); V switches.
 // Y switches every cell to one fixed diagonal and back, to compare with automatic splits.
+// E opens the map editor, only when running locally (bun run dev).
 import {
   applyEnvironment,
   boundaryWall,
+  boundaryWallGeometry,
   FlyCamera,
   gridOverlay,
   Hud,
@@ -19,6 +21,7 @@ import {
   ScreenLabels,
   TouchControls,
   terrainMesh,
+  updateTerrainGeometry,
   type View,
   viewLink,
   Walker,
@@ -34,6 +37,9 @@ const fog = applyEnvironment(scene, OUTDOORS);
 const hud = new Hud();
 const params = new URLSearchParams(location.search);
 const mapName = params.get("map") ?? "gallery";
+// The editor is only in local dev builds: in a production build this is `false ? … : null`,
+// and the editor's code is left out entirely.
+const editorModule = import.meta.env.DEV ? await import("../editor/editor.ts") : null;
 
 try {
   start(await loadMap(mapName));
@@ -46,9 +52,22 @@ try {
 function start(map: WorldMap) {
   const terrain = map.terrain;
   let mesh = terrainMesh(terrain);
-  const grid = gridOverlay(terrain);
+  let grid = gridOverlay(terrain);
   grid.visible = params.get("grid") === "1";
-  scene.add(mesh, grid, boundaryWall(terrain));
+  const wall = boundaryWall(terrain);
+  scene.add(mesh, grid, wall);
+  let gridStale = false; // the terrain changed under the grid
+  let gridAge = 0; // seconds since the grid was last rebuilt
+
+  /** After an edit: redraw the cells it touched, and the wall if it reached the edge. */
+  function terrainChanged(cx0: number, cz0: number, cx1: number, cz1: number) {
+    updateTerrainGeometry(mesh.geometry, terrain, cx0, cz0, cx1, cz1);
+    if (cx0 <= 0 || cz0 <= 0 || cx1 >= terrain.width || cz1 >= terrain.depth) {
+      wall.geometry.dispose();
+      wall.geometry = boundaryWallGeometry(terrain);
+    }
+    gridStale = true;
+  }
   const labels = new ScreenLabels(
     mapName === "gallery"
       ? EXHIBITS.map((e) => ({
@@ -62,10 +81,12 @@ function start(map: WorldMap) {
   );
 
   // Fixed splits, for comparison: remember the map's own modes so Y can put them back.
-  const ownModes = terrain.splitModes.slice();
+  let ownModes = terrain.splitModes.slice();
   let fixedSplits = false;
   function setFixedSplits(on: boolean) {
+    if (on === fixedSplits) return;
     fixedSplits = on;
+    if (on) ownModes = terrain.splitModes.slice();
     if (on) terrain.splitModes.fill(SplitMode.NwSe);
     else terrain.splitModes.set(ownModes);
     terrain.updateSplits();
@@ -96,6 +117,43 @@ function start(map: WorldMap) {
     startWalking(at.x, at.z);
   }
   if (params.get("fog") === "0") setFog(false);
+
+  const editor = editorModule
+    ? new editorModule.Editor({
+        mapName,
+        map,
+        canvas,
+        camera: view.camera,
+        scene,
+        keys,
+        look,
+        terrainChanged,
+        flash: (m) => hud.flash(m),
+      })
+    : null;
+  let resolutionBeforeEditing = view.resolution;
+  function setEditing(on: boolean) {
+    if (!editor || editor.active === on) return;
+    if (on) {
+      stopWalking();
+      setFixedSplits(false); // edit the map's own splits
+      // A sharper view for placing the brush.
+      resolutionBeforeEditing = view.resolution;
+      view.resolution = RESOLUTIONS[RESOLUTIONS.length - 1];
+    } else view.resolution = resolutionBeforeEditing;
+    editor.setActive(on);
+  }
+  if (params.get("edit") === "1") setEditing(true);
+
+  /** Back to flying, from wherever the walker's eyes were. */
+  function stopWalking() {
+    if (!walker) return;
+    const p = view.camera.position;
+    fly.x = p.x;
+    fly.y = p.y;
+    fly.z = p.z;
+    walker = null;
+  }
 
   /** Put a player on the ground at (x, z), or at the spawn if that's off the map. */
   function startWalking(x: number, z: number) {
@@ -140,20 +198,24 @@ function start(map: WorldMap) {
       grid.visible = !grid.visible;
       hud.flash(grid.visible ? "grid on: 2 m building grid, faint lines = terrain corners" : "grid off");
     }
+    if (keys.took("KeyE")) {
+      if (editor) {
+        setEditing(!editor.active);
+        hud.flash(editor.active ? "editing" : "flying");
+      } else hud.flash("the editor is only in local dev builds: bun run dev");
+    }
     if (keys.took("KeyV")) {
       if (walker) {
-        const p = view.camera.position;
-        fly.x = p.x;
-        fly.y = p.y;
-        fly.z = p.z;
-        walker = null;
+        stopWalking();
         hud.flash("flying");
       } else {
+        setEditing(false);
         startWalking(fly.x, fly.z);
         hud.flash("walking: WASD, Shift to run, Space to jump");
       }
     }
     if (keys.took("KeyY")) {
+      if (editor?.active) return hud.flash("Y is off while editing");
       setFixedSplits(!fixedSplits);
       hud.flash(fixedSplits ? "fixed splits: every cell NW-SE" : "the map's own splits");
     }
@@ -188,6 +250,17 @@ function start(map: WorldMap) {
     look.update(dt);
     if (walker) walker.update(dt);
     else fly.update(dt);
+    editor?.update(dt);
+    // Rebuilding the whole grid is slow, so after edits it catches up twice a second.
+    gridAge += dt;
+    if (gridStale && gridAge > 0.5 && grid.visible) {
+      scene.remove(grid);
+      for (const c of grid.children) (c as THREE.LineSegments).geometry.dispose();
+      grid = gridOverlay(terrain);
+      scene.add(grid);
+      gridStale = false;
+      gridAge = 0;
+    }
     view.render(scene);
     labels.update(view.camera);
     perf.end();
@@ -196,6 +269,11 @@ function start(map: WorldMap) {
     const ground = terrain.heightAt(v.x, v.z);
     const p = walker?.state;
     const s = view.stats();
+    if (editor?.active) {
+      hud.set([...editor.hudLines(), `${Math.round(perf.fps)} fps · cpu ${perf.cpuMs.toFixed(1)} ms`]);
+      hud.draw(now);
+      return;
+    }
     // Phones get a shorter overlay: the screen is small and the thumbs are busy.
     if (touch.active) {
       hud.set([
@@ -213,12 +291,12 @@ function start(map: WorldMap) {
       `building cell ${Math.floor(v.x / CELL)},${Math.floor(v.z / CELL)}  ground ${Number.isNaN(ground) ? "-" : ground.toFixed(2)} m${p ? `  ${p.grounded ? "on the ground" : "in the air"}, eye ${EYE_HEIGHT} m` : ""}`,
       look.locked
         ? ""
-        : `click to look · ${walker ? "WASD walk · Shift run · Space jump" : "WASD fly · Space/C up/down · Shift fast"} · V ${walker ? "fly" : "walk"}\nR resolution · Y fixed splits · G grid · F fog · L copy view link · H hide`,
+        : `click to look · ${walker ? "WASD walk · Shift run · Space jump" : "WASD fly · Space/C up/down · Shift fast"} · V ${walker ? "fly" : "walk"}${editor ? " · E edit" : ""}\nR resolution · Y fixed splits · G grid · F fog · L copy view link · H hide`,
     ]);
     hud.draw(now);
   }
   requestAnimationFrame(frame);
 
   // For automated screenshots and poking around in the console.
-  Object.assign(window, { eightway: { scene, view, fly, walker: () => walker, touch, map, ready: true } });
+  Object.assign(window, { eightway: { scene, view, fly, walker: () => walker, touch, editor, map, ready: true } });
 }

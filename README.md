@@ -56,6 +56,10 @@ bun run map walk valley 246,119 160,130 100,142    # can a player walk this way?
 
 Edits: raise, lower, flatten, smooth, roughen, ramp (a straight sloping strip), path (a strip through several points: winding paths, roads, riverbeds) and split. Brushes are circles or boxes with smooth, linear or hard edges.
 
+### The editor
+
+Run `bun run dev`, open a map (`http://localhost:5173/?map=valley`) and press E. Fly with WASD, look by dragging with the right mouse button, and paint with the left: raise, lower, flatten, smooth and roughen, with the size on the mouse wheel. Ctrl+Z and Ctrl+Shift+Z undo and redo; Ctrl+S saves to the map's file and adds every edit to its `.changes.txt`, in the same words as the map tool. Press V to walk what you've made, and E to go back to editing. The editor only exists on the local dev server: the dev site and deploys don't include it, and have nowhere to save.
+
 ## Dev tools
 
 - **View links:** `?x=40&y=6&z=70&yaw=0&pitch=-10` puts the camera there (yaw and pitch in degrees). `&grid=1` and `&fog=0` set the toggles. Press L in the game to copy the link for what you're looking at.

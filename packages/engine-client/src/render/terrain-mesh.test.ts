@@ -1,8 +1,8 @@
 // What you see must be what you stand on: the mesh's triangles must give the same
 // height as Terrain.heightAt() everywhere.
-import { Split, Terrain } from "@eightway/engine-shared";
+import { applyEdit, parseEdit, Split, Terrain } from "@eightway/engine-shared";
 import { describe, expect, it } from "vitest";
-import { terrainGeometry } from "./terrain-mesh.ts";
+import { terrainGeometry, updateTerrainGeometry } from "./terrain-mesh.ts";
 
 /** Height of the triangle (a, b, c) at (x, z), or NaN if (x, z) is outside it. */
 function triHeight(a: number[], b: number[], c: number[], x: number, z: number) {
@@ -51,5 +51,23 @@ describe.each([2, 1, 0.5])("terrain mesh at %s m spacing", (spacing) => {
   it("faces upward", () => {
     const normals = terrainGeometry(t).getAttribute("normal");
     for (let i = 0; i < normals.count; i++) expect(normals.getY(i)).toBeGreaterThan(0);
+  });
+});
+
+describe("updating part of the mesh", () => {
+  it("gives the same mesh as building it again", () => {
+    const t = new Terrain(40, 30, 0, 1);
+    t.shape((x, z) => Math.sin(x * 0.3) + z * 0.05);
+    const g = terrainGeometry(t);
+    const r = applyEdit(t, parseEdit({ op: "raise", x: 12, z: 9, radius: 5, amount: 4 }));
+    if (!r) throw new Error("the edit should change something");
+    // The cells around the changed corners, two more each way for splits.
+    updateTerrainGeometry(g, t, r.ix0 - 3, r.iz0 - 3, r.ix1 + 3, r.iz1 + 3);
+    const fresh = terrainGeometry(t);
+    for (const name of ["position", "normal", "uv"]) {
+      expect([...(g.getAttribute(name).array as Float32Array)]).toEqual([
+        ...(fresh.getAttribute(name).array as Float32Array),
+      ]);
+    }
   });
 });

@@ -8,6 +8,8 @@ export class Look {
   /** Radians; positive looks up. */
   pitch: number;
   sensitivity = 0.0024;
+  /** Capture the mouse on click. Off while the map editor needs the cursor. */
+  captureMouse = true;
 
   constructor(
     private canvas: HTMLCanvasElement,
@@ -19,7 +21,9 @@ export class Look {
     this.pitch = pitch;
     canvas.addEventListener("pointerdown", (e) => {
       // Touch screens look by dragging (see touch.ts); only a mouse is captured.
-      if (e.pointerType === "mouse" && document.pointerLockElement !== canvas) canvas.requestPointerLock?.();
+      if (e.pointerType === "mouse" && this.captureMouse && document.pointerLockElement !== canvas) {
+        canvas.requestPointerLock?.();
+      }
     });
     window.addEventListener("mousemove", (e) => {
       if (!this.locked) return;
